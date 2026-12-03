@@ -23,3 +23,6 @@ grant select, insert, update, delete on public.payments to authenticated;
 -- Amounts on orders (total and advance), shown on the order cards.
 alter table public.orders add column if not exists total numeric;
 alter table public.orders add column if not exists paid numeric;
+
+-- Make the new table and columns usable straight away.
+notify pgrst, 'reload schema';
