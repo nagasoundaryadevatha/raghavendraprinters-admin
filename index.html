@@ -430,19 +430,19 @@ function render(){
   if(key===firstCol()){const a=document.createElement('button');a.className='addCard';a.type='button';a.textContent='+ Add order';a.onclick=()=>editOrder(null);col.appendChild(a);}
   b.appendChild(col);
  });
- if(paysLoaded){const dl=pays.filter(p=>balOf(p)>0&&(!q||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')));
+ if(paysLoaded){const dl=pays.filter(p=>isOpen(p)&&(!q||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')));
   const col=document.createElement('section');col.className='col duesCol';col.dataset.col=DUES;col.setAttribute('aria-label','Old bills');
   col.innerHTML=`<div class="colHead"><i style="background:var(--red)"></i><b>Old bills</b><span>${rupee(dl.reduce((a,p)=>a+balOf(p),0))}</span></div><div class="cards"></div>`;
   const cs=col.querySelector('.cards');if(!dl.length)cs.innerHTML='<p class="empty">No old bills. Add them in the Dues tab.</p>';
   dl.forEach(p=>{const c=document.createElement('article');c.className='card dueCard';c.tabIndex=0;
-   c.innerHTML=`<h3>${esc(p.customer||'Customer')}</h3><div class="meta">${p.work?`<span>${esc(p.work)}</span>`:''}${p.work_date?`<span>${fdate(p.work_date)}</span>`:''}</div><div class="money">Balance <b class="bal">${rupee(balOf(p))}</b> of ${rupee(p.total)}</div><button type="button" class="rcv">+ Money received</button>`;
-   c.querySelector('.rcv').onclick=e=>{e.stopPropagation();recordPay(p);};c.onclick=()=>editPay(p);c.addEventListener('keydown',e=>{if(e.key==='Enter')editPay(p);});cs.appendChild(c);});
+   c.innerHTML=`<h3>${esc(p.customer||'Customer')}</h3><div class="meta">${p.work?`<span>${esc(p.work)}</span>`:''}${p.work_date?`<span>${fdate(p.work_date)}</span>`:''}</div>${noAmt(p)?'<div class="money">Amount not entered yet</div>':`<div class="money">Balance <b class="bal">${rupee(balOf(p))}</b> of ${rupee(p.total)}</div><button type="button" class="rcv">+ Money received</button>`}`;
+   const rb=c.querySelector('.rcv');if(rb)rb.onclick=e=>{e.stopPropagation();recordPay(p);};c.onclick=()=>editPay(p);c.addEventListener('keydown',e=>{if(e.key==='Enter')editPay(p);});cs.appendChild(c);});
   b.appendChild(col);}
  b.scrollLeft=keepX;b.querySelectorAll('.col').forEach(c=>{if(keepY[c.dataset.col])c.querySelector('.cards').scrollTop=keepY[c.dataset.col];});
  drawNav();
 }
 function drawNav(){const nav=$('#colNav');if(!nav)return;
- nav.innerHTML=COLS.map(([k,n,c])=>`<button type="button" data-k="${esc(k)}"><i style="background:${esc(c)}"></i>${esc(n)}<em>${orders.filter(o=>colOf(o)===k&&visible(o)).length}</em></button>`).join('')+(paysLoaded?`<button type="button" data-k="${DUES}"><i style="background:var(--red)"></i>Old bills<em>${pays.filter(p=>balOf(p)>0).length}</em></button>`:'');
+ nav.innerHTML=COLS.map(([k,n,c])=>`<button type="button" data-k="${esc(k)}"><i style="background:${esc(c)}"></i>${esc(n)}<em>${orders.filter(o=>colOf(o)===k&&visible(o)).length}</em></button>`).join('')+(paysLoaded?`<button type="button" data-k="${DUES}"><i style="background:var(--red)"></i>Old bills<em>${pays.filter(p=>isOpen(p)).length}</em></button>`:'');
  nav.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const col=$('#board').querySelector(`.col[data-col="${CSS.escape(bt.dataset.k)}"]`);if(col)$('#board').scrollTo({left:col.offsetLeft-14,behavior:'smooth'});});
  navOn();}
 function navOn(){const b=$('#board'),nav=$('#colNav');if(!nav||!b.children.length)return;const cols=[...b.querySelectorAll('.col')];if(!cols.length)return;
@@ -677,6 +677,8 @@ let pays=[],paysLoaded=false,pq='',pf='due';
 const rupee=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^0-9.]/g,''));return isNaN(n)?0:n;};
 const balOf=p=>Math.max(0,num(p.total)-num(p.paid));
+const noAmt=p=>!num(p.total);
+const isOpen=p=>noAmt(p)||balOf(p)>0;
 const fdate=v=>v?new Date(String(v).length===10?v+'T00:00':v).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
 const payStore={
  async list(){if(DEMO)return LS.get('rp_demo_pays')||[];
@@ -705,7 +707,7 @@ function rangeLabel(){if(!PR.from&&!PR.to)return'All dates';if(PR.from&&PR.to)re
 function setRange(from,to){if(from&&to&&from>to)[from,to]=[to,from];PR={from:from||'',to:to||''};LS.set('rp_dues_range',PR);const b=$('#pRange');b.querySelector('span').textContent=rangeLabel();b.classList.toggle('on',!!(PR.from||PR.to));$('#pRangeClr').classList.toggle('hidden',!PR.from&&!PR.to);if(paysLoaded)renderPays();}
 function openRange(){const t=new Date(),Y=t.getFullYear(),M=t.getMonth();const d=x=>ymd(x);
  const pre=[['This month',d(new Date(Y,M,1)),d(t)],['Last month',d(new Date(Y,M-1,1)),d(new Date(Y,M,0))],['Last 3 months',d(new Date(Y,M-2,1)),d(t)],['Last 6 months',d(new Date(Y,M-5,1)),d(t)],['This year',Y+'-01-01',d(t)],['Last year',(Y-1)+'-01-01',(Y-1)+'-12-31']];
- const {bg,close}=sheet(`<form><h2>Show dues by date</h2><p style="color:#55524c;font-size:14px;margin:-8px 0 14px">Old bills use the work date. Orders use the order date.</p>
+ const {bg,close}=sheet(`<form><h2>Show dues by date</h2><p style="color:#55524c;font-size:14px;margin:-8px 0 14px">Old bills use the date they were added. Orders use the order date.</p>
   <div class="presets">${pre.map((p,i)=>`<button type="button" class="chip${PR.from===p[1]&&PR.to===p[2]?' on':''}" data-p="${i}">${p[0]}</button>`).join('')}</div>
   <div class="two dates"><label class="field"><span>From</span><div class="dateBox"><input name="from" type="date" value="${PR.from}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label>
   <label class="field"><span>To</span><div class="dateBox"><input name="to" type="date" value="${PR.to}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
@@ -716,11 +718,11 @@ function openRange(){const t=new Date(),Y=t.getFullYear(),M=t.getMonth();const d
  f.addEventListener('submit',e=>{e.preventDefault();setRange(f.from.value,f.to.value);close();});}
 function renderPays(){
  const m=p=>!pq||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(pq);
- const due=pays.filter(p=>balOf(p)>0&&inPR(billDay(p)));const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0&&inPR(dayOf(o)));const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
+ const due=pays.filter(p=>isOpen(p)&&inPR(billDay(p)));const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0&&inPR(dayOf(o)));const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
  const now=new Date(),ym=now.getFullYear()+'-'+p2(now.getMonth()+1);
  const ranged=!!(PR.from||PR.to);const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>ranged?inPR(String(h.date||'').slice(0,10)):String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
  $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old bills ${rupee(dueTotal-ordTotal)} · Orders ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers who owe</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>${ranged?'Received in these dates':'Received in '+MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
- const list=pays.filter(p=>m(p)&&inPR(billDay(p))&&(pf==='all'||(pf==='due'?balOf(p)>0:balOf(p)<=0)))
+ const list=pays.filter(p=>m(p)&&inPR(billDay(p))&&(pf==='all'||(pf==='due'?isOpen(p):!isOpen(p))))
   .sort((a,b)=>pf==='due'?String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')):String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
  const box=$('#pList');box.innerHTML='';
  const ol=pf==='clear'?[]:ordDue.filter(o=>!pq||[o.title,o.customer,o.notes].join(' ').toLowerCase().includes(pq));
@@ -730,14 +732,14 @@ function renderPays(){
    el.querySelector('[data-o]').onclick=()=>editOrder(o);box.appendChild(el);});};
  if(!list.length&&ol.length){addOrd();return;}
  if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq||PR.from||PR.to?'Nothing matches the search or dates.':pf==='due'?'Nothing to collect. Press “Add old bill” to enter money owed from before.':pf==='clear'?'Nothing cleared yet.':'Nothing here yet. Press “Add old bill” to start.'}</p>`;return;}
- list.forEach(p=>{const bal=balOf(p),tot=num(p.total),pd=Math.min(num(p.paid),tot);const el=document.createElement('article');el.className='pay'+(bal<=0?' clear':'');
+ list.forEach(p=>{const bal=balOf(p),tot=num(p.total),pd=Math.min(num(p.paid),tot);const op=isOpen(p),na=noAmt(p);const el=document.createElement('article');el.className='pay'+(op?'':' clear');
   const hist=(p.history||[]).slice(-3).reverse();
-  el.innerHTML=`<div class="pTop"><div><h3>${esc(p.customer||'Customer')}${bal<=0?'<span class="badge">Cleared</span>':''}</h3><p class="pWhat">${[p.work&&esc(p.work),p.work_date&&fdate(p.work_date),p.phone&&esc(p.phone)].filter(Boolean).join(' · ')}</p></div>
-   <div class="pBal"><small>${bal>0?'Balance':'Paid'}</small><b>${rupee(bal>0?bal:tot)}</b></div></div>
+  el.innerHTML=`<div class="pTop"><div><h3>${esc(p.customer||'Customer')}${op?'':'<span class="badge">Cleared</span>'}</h3><p class="pWhat">${[p.work&&esc(p.work),p.work_date&&fdate(p.work_date),p.phone&&esc(p.phone)].filter(Boolean).join(' · ')}</p></div>
+   <div class="pBal">${na?'<small>Amount</small><b style="color:var(--mute);font-size:15px">Not entered</b>':`<small>${bal>0?'Balance':'Paid'}</small><b>${rupee(bal>0?bal:tot)}</b>`}</div></div>
    <div class="pBar"><i style="width:${tot?Math.round(pd/tot*100):0}%"></i></div>
    <p class="pMeta">Total ${rupee(tot)} · Received ${rupee(num(p.paid))}${p.notes?' · '+esc(p.notes):''}</p>
    ${hist.length?`<ul class="pHist">${hist.map(h=>`<li>Received ${rupee(h.amount)} on ${fdate(h.date)}${h.mode?' · '+esc(h.mode):''}</li>`).join('')}</ul>`:''}
-   <div class="pActs">${bal>0?'<button type="button" class="btn dark" data-rec>+ Money received</button>':''}${bal>0&&waLink(p)?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(p))}">WhatsApp reminder</a>`:''}<button type="button" class="btn ghost" data-ed>Edit</button></div>`;
+   <div class="pActs">${bal>0?'<button type="button" class="btn dark" data-rec>+ Money received</button>':''}${bal>0&&!na&&waLink(p)?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(p))}">WhatsApp reminder</a>`:''}<button type="button" class="btn ghost" data-ed>Edit</button></div>`;
   const r=el.querySelector('[data-rec]');if(r)r.onclick=()=>recordPay(p);el.querySelector('[data-ed]').onclick=()=>editPay(p);box.appendChild(el);});
  if(list.length&&ol.length){const h=document.createElement('p');h.className='pHead';h.textContent='Old bills';box.prepend(h);}
  addOrd();
@@ -752,19 +754,18 @@ function wireDates(f){f.querySelectorAll('.dateBox').forEach(bx=>{const dIn=bx.q
 function editPay(p){const isNew=!p;p=p||{};
  const {bg,close}=sheet(`<form><h2>${isNew?'Add old bill':'Edit old bill'}</h2>
   <p style="color:#55524c;font-size:14px;margin:-8px 0 14px">Money a customer still owes from earlier work, before this board. It shows in the Old bills column, not as an order.</p>
-  <label class="field"><span>Customer</span><input name="customer" required value="${esc(p.customer)}" placeholder="Name or shop"></label>
-  <div class="two"><label class="field"><span>Phone</span><input name="phone" type="tel" inputmode="tel" value="${esc(p.phone)}" placeholder="For WhatsApp reminder"></label>
-  <label class="field"><span>Work date</span><div class="dateBox"><input name="work_date" type="date" value="${esc(p.work_date||'')}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
+  <label class="field"><span>Customer name</span><input name="customer" value="${esc(p.customer)}" placeholder="Name or shop"></label>
+  <label class="field"><span>Customer phone number</span><input name="phone" type="tel" inputmode="tel" value="${esc(p.phone)}" placeholder="For WhatsApp reminder"></label>
   <label class="field"><span>For what work</span><input name="work" value="${esc(p.work)}" placeholder="e.g. Wedding cards, 500"></label>
-  <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" required inputmode="decimal" value="${p.total!=null?esc(p.total):''}" placeholder="0"></label>
-  <label class="field"><span>${isNew?'Already received ₹':'Received so far ₹'}</span><input name="paid" inputmode="decimal" value="${p.paid!=null?esc(p.paid):''}" placeholder="0"></label></div>
-  <label class="field"><span>Notes</span><textarea name="notes" placeholder="Optional">${esc(p.notes)}</textarea></label>
+  <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" inputmode="decimal" value="${p.total?esc(p.total):''}" placeholder="0"></label>
+  <label class="field"><span>Already received ₹</span><input name="paid" inputmode="decimal" value="${p.paid?esc(p.paid):''}" placeholder="0"></label></div>
   <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add old bill':'Save'}</button></div></div></form>`);
- const f=bg.querySelector('form');wireDates(f);setTimeout(()=>f.customer.focus(),50);
+ const f=bg.querySelector('form');setTimeout(()=>f.customer.focus(),50);
  const del=bg.querySelector('[data-del]');if(del)del.onclick=async()=>{if(!confirm('Delete this old bill? This cannot be undone.'))return;try{await payStore.del(p.id);pays=pays.filter(x=>x.id!==p.id);renderPays();render();close();toast('Old bill deleted');}catch(e){toast('Could not delete. Try again.');}};
  f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f).entries());
-  const total=num(d.total),paid=num(d.paid);if(total<=0){toast('Enter the total amount.');return;}
-  const rec=Object.assign({},p,{customer:d.customer.trim(),phone:d.phone.trim(),work:d.work.trim(),work_date:d.work_date||null,notes:d.notes.trim(),total,paid});
+  const total=num(d.total),paid=num(d.paid);
+  if(isNew&&!d.customer.trim()&&!d.phone.trim()&&!d.work.trim()&&!total&&!paid){close();return;}
+  const rec=Object.assign({},p,{customer:d.customer.trim(),phone:d.phone.trim(),work:d.work.trim(),total,paid});
   if(isNew){rec.history=[];rec.created_at=new Date().toISOString();if(DEMO)rec.id='p'+Date.now();}
   const btn=f.querySelector('[type=submit]');btn.disabled=true;
   try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);i<0?pays.unshift(saved):pays[i]=saved;renderPays();render();close();toast(isNew?'Old bill added':'Saved');}
