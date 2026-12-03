@@ -1,8 +1,10 @@
--- Raghavendra Printers admin: old payments / dues list.
--- Run once in Supabase > SQL Editor > New query > Run. Safe to run again.
+-- Raghavendra Printers admin: Dues (old bills) and amounts on orders.
+-- Run in Supabase > SQL Editor > New query > Run. Safe to run more than once.
+
+-- Old bills
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
-  customer text not null,
+  customer text,
   phone text,
   work text,
   work_date date,
@@ -13,6 +15,9 @@ create table if not exists public.payments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.payments alter column customer drop not null;
+
+-- Only a logged-in admin can see or change old bills
 alter table public.payments enable row level security;
 drop policy if exists "Admins manage payments" on public.payments;
 create policy "Admins manage payments" on public.payments
@@ -20,13 +25,10 @@ create policy "Admins manage payments" on public.payments
 revoke all on public.payments from anon;
 grant select, insert, update, delete on public.payments to authenticated;
 
--- Amounts on orders (total and advance), shown on the order cards.
+-- Phone number, total amount and amount received on orders
+alter table public.orders add column if not exists phone text;
 alter table public.orders add column if not exists total numeric;
 alter table public.orders add column if not exists paid numeric;
 
--- Make the new table and columns usable straight away.
-notify pgrst, 'reload schema';
-
--- Phone number on orders.
-alter table public.orders add column if not exists phone text;
+-- Make the changes usable straight away
 notify pgrst, 'reload schema';
