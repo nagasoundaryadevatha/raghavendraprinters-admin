@@ -256,7 +256,7 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
 <div id="app" class="hidden">
  <header class="top"><div class="topIn">
   <div class="brand"><img src="logo.png" alt=""><b>Admin</b></div>
-  <nav class="tabs" aria-label="Sections"><button type="button" data-tab="orders" class="on">Orders</button><button type="button" data-tab="payments">Payments</button><button type="button" data-tab="site">Website</button></nav>
+  <nav class="tabs" aria-label="Sections"><button type="button" data-tab="orders" class="on">Orders</button><button type="button" data-tab="payments">Dues</button><button type="button" data-tab="site">Website</button></nav>
   <div class="who"><span id="who"></span><button class="btn sm ghost" id="logout" type="button">Log out</button><button class="btn sm ghost cOnly moreBtn" id="moreBtn" type="button" aria-label="More options"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button></div>
  </div></header>
  <main>
@@ -268,7 +268,7 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
   </section>
   <!-- PAYMENTS -->
   <section id="tab-payments" class="hidden">
-   <div class="pTools"><h2>Payments</h2><input id="pSearch" type="search" placeholder="Search customer, phone or work" aria-label="Search payments"><div class="seg" role="group" aria-label="Show"><button type="button" data-pf="due" class="on">To collect</button><button type="button" data-pf="clear">Cleared</button><button type="button" data-pf="all">All</button></div><button class="btn dark" id="newPay" type="button"><span aria-hidden="true" style="font-size:20px;line-height:1">+</span> Add old payment</button></div>
+   <div class="pTools"><h2>Dues</h2><input id="pSearch" type="search" placeholder="Search customer, phone or work" aria-label="Search dues"><div class="seg" role="group" aria-label="Show"><button type="button" data-pf="due" class="on">To collect</button><button type="button" data-pf="clear">Cleared</button><button type="button" data-pf="all">All</button></div><button class="btn dark" id="newPay" type="button"><span aria-hidden="true" style="font-size:20px;line-height:1">+</span> Add old bill</button></div>
    <div class="pSum" id="pSum"></div>
    <div class="pList" id="pList"></div>
   </section>
@@ -427,18 +427,18 @@ function render(){
   b.appendChild(col);
  });
  if(paysLoaded){const dl=pays.filter(p=>balOf(p)>0&&(!q||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')));
-  const col=document.createElement('section');col.className='col duesCol';col.dataset.col=DUES;col.setAttribute('aria-label','Payment pending');
-  col.innerHTML=`<div class="colHead"><i style="background:var(--red)"></i><b>Payment pending</b><span>${rupee(dl.reduce((a,p)=>a+balOf(p),0))}</span></div><div class="cards"></div>`;
-  const cs=col.querySelector('.cards');if(!dl.length)cs.innerHTML='<p class="empty">No old dues. Add them in the Payments tab.</p>';
+  const col=document.createElement('section');col.className='col duesCol';col.dataset.col=DUES;col.setAttribute('aria-label','Old bills');
+  col.innerHTML=`<div class="colHead"><i style="background:var(--red)"></i><b>Old bills</b><span>${rupee(dl.reduce((a,p)=>a+balOf(p),0))}</span></div><div class="cards"></div>`;
+  const cs=col.querySelector('.cards');if(!dl.length)cs.innerHTML='<p class="empty">No old bills. Add them in the Dues tab.</p>';
   dl.forEach(p=>{const c=document.createElement('article');c.className='card dueCard';c.tabIndex=0;
-   c.innerHTML=`<h3>${esc(p.customer||'Customer')}</h3><div class="meta">${p.work?`<span>${esc(p.work)}</span>`:''}${p.work_date?`<span>${fdate(p.work_date)}</span>`:''}</div><div class="money">Balance <b class="bal">${rupee(balOf(p))}</b> of ${rupee(p.total)}</div><button type="button" class="rcv">+ Payment received</button>`;
+   c.innerHTML=`<h3>${esc(p.customer||'Customer')}</h3><div class="meta">${p.work?`<span>${esc(p.work)}</span>`:''}${p.work_date?`<span>${fdate(p.work_date)}</span>`:''}</div><div class="money">Balance <b class="bal">${rupee(balOf(p))}</b> of ${rupee(p.total)}</div><button type="button" class="rcv">+ Money received</button>`;
    c.querySelector('.rcv').onclick=e=>{e.stopPropagation();recordPay(p);};c.onclick=()=>editPay(p);c.addEventListener('keydown',e=>{if(e.key==='Enter')editPay(p);});cs.appendChild(c);});
   b.appendChild(col);}
  b.scrollLeft=keepX;b.querySelectorAll('.col').forEach(c=>{if(keepY[c.dataset.col])c.querySelector('.cards').scrollTop=keepY[c.dataset.col];});
  drawNav();
 }
 function drawNav(){const nav=$('#colNav');if(!nav)return;
- nav.innerHTML=COLS.map(([k,n,c])=>`<button type="button" data-k="${esc(k)}"><i style="background:${esc(c)}"></i>${esc(n)}<em>${orders.filter(o=>colOf(o)===k&&visible(o)).length}</em></button>`).join('')+(paysLoaded?`<button type="button" data-k="${DUES}"><i style="background:var(--red)"></i>Payment pending<em>${pays.filter(p=>balOf(p)>0).length}</em></button>`:'');
+ nav.innerHTML=COLS.map(([k,n,c])=>`<button type="button" data-k="${esc(k)}"><i style="background:${esc(c)}"></i>${esc(n)}<em>${orders.filter(o=>colOf(o)===k&&visible(o)).length}</em></button>`).join('')+(paysLoaded?`<button type="button" data-k="${DUES}"><i style="background:var(--red)"></i>Old bills<em>${pays.filter(p=>balOf(p)>0).length}</em></button>`:'');
  nav.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const col=$('#board').querySelector(`.col[data-col="${CSS.escape(bt.dataset.k)}"]`);if(col)$('#board').scrollTo({left:col.offsetLeft-14,behavior:'smooth'});});
  navOn();}
 function navOn(){const b=$('#board'),nav=$('#colNav');if(!nav||!b.children.length)return;const cols=[...b.querySelectorAll('.col')];if(!cols.length)return;
@@ -687,9 +687,9 @@ const payStore={
  async del(id){if(DEMO){LS.set('rp_demo_pays',(LS.get('rp_demo_pays')||[]).filter(x=>x.id!==id));return;}
   const r=await api('/rest/v1/payments?id=eq.'+encodeURIComponent(id),{method:'DELETE'});if(!r.ok)throw new Error('del');}
 };
-async function loadPays(){$('#pList').innerHTML='<p class="empty">Loading payments…</p>';$('#pSum').innerHTML='';
+async function loadPays(){$('#pList').innerHTML='<p class="empty">Loading…</p>';$('#pSum').innerHTML='';
  try{pays=await payStore.list();paysLoaded=true;renderPays();}
- catch(e){$('#pList').innerHTML=e.status===404||e.status===400?'<div class="pNote"><b>One more step is needed.</b> The payments list needs a one-time database update: run <b>payments_setup.sql</b> in Supabase → SQL Editor, then reload this page.</div>':'<p class="empty">Could not load payments. Check the internet connection, then <button class="btn sm" onclick="location.reload()">try again</button>.</p>';}}
+ catch(e){$('#pList').innerHTML=e.status===404||e.status===400?'<div class="pNote"><b>One more step is needed.</b> The Dues section needs a one-time database update: run <b>payments_setup.sql</b> in Supabase → SQL Editor, then reload this page.</div>':'<p class="empty">Could not load dues. Check the internet connection, then <button class="btn sm" onclick="location.reload()">try again</button>.</p>';}}
 function waLink(p){let d=String(p.phone||'').replace(/\D/g,'');if(!d)return'';if(d.length===10)d='91'+d;
  const t=`Namaste ${p.customer||''}, this is Raghavendra Printers, Madanapalle. A balance of ${rupee(balOf(p))} is pending${p.work?' for '+p.work:''}. Kindly pay when convenient. Thank you.`;
  return 'https://wa.me/'+d+'?text='+encodeURIComponent(t);}
@@ -698,17 +698,17 @@ function renderPays(){
  const due=pays.filter(p=>balOf(p)>0);const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0);const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
  const now=new Date(),ym=now.getFullYear()+'-'+p2(now.getMonth()+1);
  const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
- $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old dues ${rupee(dueTotal-ordTotal)} · Orders on the board ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers with dues</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>Received in ${MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
+ $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old bills ${rupee(dueTotal-ordTotal)} · Orders ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers who owe</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>Received in ${MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
  const list=pays.filter(p=>m(p)&&(pf==='all'||(pf==='due'?balOf(p)>0:balOf(p)<=0)))
   .sort((a,b)=>pf==='due'?String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')):String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
  const box=$('#pList');box.innerHTML='';
  const ol=pf==='clear'?[]:ordDue.filter(o=>!pq||[o.title,o.customer,o.notes].join(' ').toLowerCase().includes(pq));
- const addOrd=()=>{if(!ol.length)return;const h=document.createElement('p');h.className='pHead';h.textContent='From orders on the board';box.appendChild(h);
+ const addOrd=()=>{if(!ol.length)return;const h=document.createElement('p');h.className='pHead';h.textContent='Orders with balance';box.appendChild(h);
   ol.forEach(o=>{const t=num(o.total),pd=num(o.paid),bal=t-pd;const el=document.createElement('article');el.className='pay ord';
    el.innerHTML=`<div class="pTop"><div><h3>${esc(o.customer||o.title||'Order')}</h3><p class="pWhat">${esc(o.title||'')} · ${esc(colName(colOf(o)))}</p></div><div class="pBal"><small>Balance</small><b>${rupee(bal)}</b></div></div><div class="pBar"><i style="width:${t?Math.round(Math.min(pd,t)/t*100):0}%"></i></div><p class="pMeta">Total ${rupee(t)} · Advance ${rupee(pd)}</p><div class="pActs"><button type="button" class="btn ghost" data-o>Open order</button></div>`;
    el.querySelector('[data-o]').onclick=()=>editOrder(o);box.appendChild(el);});};
  if(!list.length&&ol.length){addOrd();return;}
- if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq?'No payments match the search.':pf==='due'?'No pending payments. Press “Add old payment” to enter dues from before.':pf==='clear'?'No cleared payments yet.':'Nothing here yet. Press “Add old payment” to start.'}</p>`;return;}
+ if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq?'Nothing matches the search.':pf==='due'?'Nothing to collect. Press “Add old bill” to enter money owed from before.':pf==='clear'?'Nothing cleared yet.':'Nothing here yet. Press “Add old bill” to start.'}</p>`;return;}
  list.forEach(p=>{const bal=balOf(p),tot=num(p.total),pd=Math.min(num(p.paid),tot);const el=document.createElement('article');el.className='pay'+(bal<=0?' clear':'');
   const hist=(p.history||[]).slice(-3).reverse();
   el.innerHTML=`<div class="pTop"><div><h3>${esc(p.customer||'Customer')}${bal<=0?'<span class="badge">Cleared</span>':''}</h3><p class="pWhat">${[p.work&&esc(p.work),p.work_date&&fdate(p.work_date),p.phone&&esc(p.phone)].filter(Boolean).join(' · ')}</p></div>
@@ -716,9 +716,9 @@ function renderPays(){
    <div class="pBar"><i style="width:${tot?Math.round(pd/tot*100):0}%"></i></div>
    <p class="pMeta">Total ${rupee(tot)} · Received ${rupee(num(p.paid))}${p.notes?' · '+esc(p.notes):''}</p>
    ${hist.length?`<ul class="pHist">${hist.map(h=>`<li>Received ${rupee(h.amount)} on ${fdate(h.date)}${h.mode?' · '+esc(h.mode):''}</li>`).join('')}</ul>`:''}
-   <div class="pActs">${bal>0?'<button type="button" class="btn dark" data-rec>+ Payment received</button>':''}${bal>0&&waLink(p)?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(p))}">WhatsApp reminder</a>`:''}<button type="button" class="btn ghost" data-ed>Edit</button></div>`;
+   <div class="pActs">${bal>0?'<button type="button" class="btn dark" data-rec>+ Money received</button>':''}${bal>0&&waLink(p)?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(p))}">WhatsApp reminder</a>`:''}<button type="button" class="btn ghost" data-ed>Edit</button></div>`;
   const r=el.querySelector('[data-rec]');if(r)r.onclick=()=>recordPay(p);el.querySelector('[data-ed]').onclick=()=>editPay(p);box.appendChild(el);});
- if(list.length&&ol.length){const h=document.createElement('p');h.className='pHead';h.textContent='Old payments';box.prepend(h);}
+ if(list.length&&ol.length){const h=document.createElement('p');h.className='pHead';h.textContent='Old bills';box.prepend(h);}
  addOrd();
 }
 $('#pSearch').addEventListener('input',e=>{pq=e.target.value.trim().toLowerCase();renderPays();});
@@ -727,8 +727,8 @@ $('#newPay').onclick=()=>editPay(null);
 const calSvg='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5zm2 6h3v3H7v-3z"/></svg>';
 function wireDates(f){f.querySelectorAll('.dateBox').forEach(bx=>{const dIn=bx.querySelector('input');const o=()=>{try{dIn.showPicker()}catch(_){dIn.focus()}};bx.querySelector('.calBtn').onclick=o;dIn.addEventListener('click',o);});}
 function editPay(p){const isNew=!p;p=p||{};
- const {bg,close}=sheet(`<form><h2>${isNew?'Add old payment':'Edit payment'}</h2>
-  <p style="color:#55524c;font-size:14px;margin:-8px 0 14px">For money a customer still owes from earlier work. This does not create an order on the board.</p>
+ const {bg,close}=sheet(`<form><h2>${isNew?'Add old bill':'Edit old bill'}</h2>
+  <p style="color:#55524c;font-size:14px;margin:-8px 0 14px">Money a customer still owes from earlier work, before this board. It shows in the Old bills column, not as an order.</p>
   <label class="field"><span>Customer</span><input name="customer" required value="${esc(p.customer)}" placeholder="Name or shop"></label>
   <div class="two"><label class="field"><span>Phone</span><input name="phone" type="tel" inputmode="tel" value="${esc(p.phone)}" placeholder="For WhatsApp reminder"></label>
   <label class="field"><span>Work date</span><div class="dateBox"><input name="work_date" type="date" value="${esc(p.work_date||'')}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
@@ -736,19 +736,19 @@ function editPay(p){const isNew=!p;p=p||{};
   <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" required inputmode="decimal" value="${p.total!=null?esc(p.total):''}" placeholder="0"></label>
   <label class="field"><span>${isNew?'Already received ₹':'Received so far ₹'}</span><input name="paid" inputmode="decimal" value="${p.paid!=null?esc(p.paid):''}" placeholder="0"></label></div>
   <label class="field"><span>Notes</span><textarea name="notes" placeholder="Optional">${esc(p.notes)}</textarea></label>
-  <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add payment':'Save'}</button></div></div></form>`);
+  <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add old bill':'Save'}</button></div></div></form>`);
  const f=bg.querySelector('form');wireDates(f);setTimeout(()=>f.customer.focus(),50);
- const del=bg.querySelector('[data-del]');if(del)del.onclick=async()=>{if(!confirm('Delete this payment record? This cannot be undone.'))return;try{await payStore.del(p.id);pays=pays.filter(x=>x.id!==p.id);renderPays();render();close();toast('Payment deleted');}catch(e){toast('Could not delete. Try again.');}};
+ const del=bg.querySelector('[data-del]');if(del)del.onclick=async()=>{if(!confirm('Delete this old bill? This cannot be undone.'))return;try{await payStore.del(p.id);pays=pays.filter(x=>x.id!==p.id);renderPays();render();close();toast('Old bill deleted');}catch(e){toast('Could not delete. Try again.');}};
  f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f).entries());
   const total=num(d.total),paid=num(d.paid);if(total<=0){toast('Enter the total amount.');return;}
   const rec=Object.assign({},p,{customer:d.customer.trim(),phone:d.phone.trim(),work:d.work.trim(),work_date:d.work_date||null,notes:d.notes.trim(),total,paid});
   if(isNew){rec.history=[];rec.created_at=new Date().toISOString();if(DEMO)rec.id='p'+Date.now();}
   const btn=f.querySelector('[type=submit]');btn.disabled=true;
-  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);i<0?pays.unshift(saved):pays[i]=saved;renderPays();render();close();toast(isNew?'Payment added':'Saved');}
+  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);i<0?pays.unshift(saved):pays[i]=saved;renderPays();render();close();toast(isNew?'Old bill added':'Saved');}
   catch(err){btn.disabled=false;toast('Could not save. Check the internet connection and try again.');}});
 }
 function recordPay(p){const bal=balOf(p);
- const {bg,close}=sheet(`<form><h2>Payment received</h2><p style="color:#55524c;font-size:14px;margin:-8px 0 14px">${esc(p.customer||'')} · balance ${rupee(bal)}</p>
+ const {bg,close}=sheet(`<form><h2>Money received</h2><p style="color:#55524c;font-size:14px;margin:-8px 0 14px">${esc(p.customer||'')} · balance ${rupee(bal)}</p>
   <div class="two"><label class="field"><span>Amount ₹</span><input name="amount" required inputmode="decimal" value="${bal}"></label>
   <label class="field"><span>Date</span><div class="dateBox"><input name="date" type="date" value="${ymd(new Date())}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
   <label class="field"><span>Paid by</span><select name="mode"><option>Cash</option><option>UPI / PhonePe / GPay</option><option>Bank transfer</option><option>Cheque</option></select></label>
