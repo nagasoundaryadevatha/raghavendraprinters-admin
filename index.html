@@ -98,6 +98,12 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
 .due{font-weight:600}.due.late{color:var(--red)}.due.soon{color:#b86b00}
 .card .money{font-size:12.5px;color:#55524c;margin-top:6px}
 .card .money b{color:var(--ink)}
+.card .money .bal{color:var(--red)}.card .money .ok{color:var(--wa)}
+.col.duesCol{background:#f6e9ee}
+.dueCard{cursor:pointer;border-left:4px solid var(--red)}
+.dueCard .rcv{margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600}
+.pHead{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:18px 0 2px}
+.pay.ord{border-left:4px solid var(--c)}
 .card .acts{display:flex;gap:6px;margin-top:10px}
 .card .acts a{font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:4px 10px}
 .card .acts a.wa{color:var(--wa);border-color:#cfe5d8}
@@ -343,7 +349,7 @@ $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{
 /* ================= ORDERS (Kanban) ================= */
 const DEFAULT_COLS=[['new','New order','#8a8780'],['design','Designing','#0092DD'],['proof','Proof sent','#6a4bd1'],['print','Printing','#DD127B'],['ready','Ready','#d4b400'],['done','Delivered','#11804A']];
 let COLS=DEFAULT_COLS.map(c=>c.slice());
-const firstCol=()=>COLS[0][0],lastCol=()=>COLS[COLS.length-1][0];
+const firstCol=()=>COLS[0][0],lastCol=()=>COLS[COLS.length-1][0];const DUES='__dues';
 const colOf=o=>COLS.some(c=>c[0]===o.status)?o.status:firstCol();
 const colName=k=>(COLS.find(c=>c[0]===k)||[,'—'])[1];
 const nextPos=k=>{let m=0;for(const x of orders)if(colOf(x)===k&&(x.position||0)>m)m=x.position||0;return m+1;};
@@ -385,7 +391,7 @@ const store={
  async save(o){if(DEMO){const all=LS.get('rp_demo_orders2')||[];const i=all.findIndex(x=>x.id===o.id);i<0?all.push(o):all[i]=o;LS.set('rp_demo_orders2',all);return o;}
   const body=Object.assign({},o);if(!body.id)delete body.id;body.updated_at=new Date().toISOString();
   const r=await api('/rest/v1/orders?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify(body)});
-  if(!r.ok)throw new Error('save');return (await r.json())[0];},
+  if(!r.ok){const e=new Error('save');e.status=r.status;throw e;}return (await r.json())[0];},
  async del(id){if(DEMO){LS.set('rp_demo_orders2',(LS.get('rp_demo_orders2')||[]).filter(x=>x.id!==id));return;}
   const r=await api('/rest/v1/orders?id=eq.'+encodeURIComponent(id),{method:'DELETE'});if(!r.ok)throw new Error('del');}
 };
@@ -401,7 +407,7 @@ function demoSeed(){const d=n=>{const t=new Date();t.setDate(t.getDate()+n);retu
  const o=s.map((x,i)=>{const t=new Date();t.setDate(t.getDate()-[3,12,40,1,70][i]);return Object.assign({id:'d'+i+Date.now(),position:i,created_at:t.toISOString()},x);});LS.set('rp_demo_orders2',o);return o;}
 async function loadOrders(){
  $('#board').innerHTML='<p class="empty" style="padding:30px">Loading orders…</p>';
- try{const [o,c]=await Promise.all([store.list(),colStore.get()]);orders=o;if(Array.isArray(c)&&c.length)COLS=c.map(x=>[x.key,x.name,x.color]);syncFilterUI();render();
+ try{const [o,c]=await Promise.all([store.list(),colStore.get()]);orders=o;payStore.list().then(p=>{pays=p;paysLoaded=true;render();if(!$('#tab-payments').classList.contains('hidden'))renderPays();}).catch(()=>{});if(Array.isArray(c)&&c.length)COLS=c.map(x=>[x.key,x.name,x.color]);syncFilterUI();render();
   if(matchMedia('(pointer:coarse)').matches&&!LS.get('rp_drag_tip')){LS.set('rp_drag_tip',1);setTimeout(()=>toast('Tip: press and hold a card to drag it'),900);}}catch(e){console.error('load',e);$('#board').innerHTML='<p class="empty" style="padding:30px">Could not load orders. Check the internet connection, then <button class="btn sm" onclick="location.reload()">try again</button>.</p>';}
 }
 function dueInfo(d){if(!d)return null;const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+'T00:00');const n=Math.round((x-t)/864e5);
@@ -420,22 +426,33 @@ function render(){
   if(key===firstCol()){const a=document.createElement('button');a.className='addCard';a.type='button';a.textContent='+ Add order';a.onclick=()=>editOrder(null);col.appendChild(a);}
   b.appendChild(col);
  });
+ if(paysLoaded){const dl=pays.filter(p=>balOf(p)>0&&(!q||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')));
+  const col=document.createElement('section');col.className='col duesCol';col.dataset.col=DUES;col.setAttribute('aria-label','Payment pending');
+  col.innerHTML=`<div class="colHead"><i style="background:var(--red)"></i><b>Payment pending</b><span>${rupee(dl.reduce((a,p)=>a+balOf(p),0))}</span></div><div class="cards"></div>`;
+  const cs=col.querySelector('.cards');if(!dl.length)cs.innerHTML='<p class="empty">No old dues. Add them in the Payments tab.</p>';
+  dl.forEach(p=>{const c=document.createElement('article');c.className='card dueCard';c.tabIndex=0;
+   c.innerHTML=`<h3>${esc(p.customer||'Customer')}</h3><div class="meta">${p.work?`<span>${esc(p.work)}</span>`:''}${p.work_date?`<span>${fdate(p.work_date)}</span>`:''}</div><div class="money">Balance <b class="bal">${rupee(balOf(p))}</b> of ${rupee(p.total)}</div><button type="button" class="rcv">+ Payment received</button>`;
+   c.querySelector('.rcv').onclick=e=>{e.stopPropagation();recordPay(p);};c.onclick=()=>editPay(p);c.addEventListener('keydown',e=>{if(e.key==='Enter')editPay(p);});cs.appendChild(c);});
+  b.appendChild(col);}
  b.scrollLeft=keepX;b.querySelectorAll('.col').forEach(c=>{if(keepY[c.dataset.col])c.querySelector('.cards').scrollTop=keepY[c.dataset.col];});
  drawNav();
 }
 function drawNav(){const nav=$('#colNav');if(!nav)return;
- nav.innerHTML=COLS.map(([k,n,c])=>`<button type="button" data-k="${esc(k)}"><i style="background:${esc(c)}"></i>${esc(n)}<em>${orders.filter(o=>colOf(o)===k&&visible(o)).length}</em></button>`).join('');
+ nav.innerHTML=COLS.map(([k,n,c])=>`<button type="button" data-k="${esc(k)}"><i style="background:${esc(c)}"></i>${esc(n)}<em>${orders.filter(o=>colOf(o)===k&&visible(o)).length}</em></button>`).join('')+(paysLoaded?`<button type="button" data-k="${DUES}"><i style="background:var(--red)"></i>Payment pending<em>${pays.filter(p=>balOf(p)>0).length}</em></button>`:'');
  nav.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{const col=$('#board').querySelector(`.col[data-col="${CSS.escape(bt.dataset.k)}"]`);if(col)$('#board').scrollTo({left:col.offsetLeft-14,behavior:'smooth'});});
  navOn();}
 function navOn(){const b=$('#board'),nav=$('#colNav');if(!nav||!b.children.length)return;const cols=[...b.querySelectorAll('.col')];if(!cols.length)return;
  const x=b.scrollLeft+b.clientWidth*0.35;let cur=cols[0];cols.forEach(c=>{if(c.offsetLeft<=x)cur=c;});
  nav.querySelectorAll('button').forEach(bt=>{const on=bt.dataset.k===cur.dataset.col;if(on&&!bt.classList.contains('on')){bt.scrollIntoView({inline:'nearest',block:'nearest'});}bt.classList.toggle('on',on);});}
 $('#board').addEventListener('scroll',()=>requestAnimationFrame(navOn),{passive:true});
+function moneyLine(o){const t=num(o.total),pd=num(o.paid);if(!t&&!pd)return'';
+ if(!t)return `<div class="money">Advance <b>${rupee(pd)}</b></div>`;const bal=Math.max(0,t-pd);
+ return `<div class="money">${rupee(t)}${pd?` · Adv ${rupee(pd)}`:''} · ${bal>0?`<b class="bal">Bal ${rupee(bal)}</b>`:'<b class="ok">Paid ✓</b>'}</div>`;}
 function cardEl(o){
  const c=document.createElement('article');c.className='card';c.dataset.id=o.id;c.tabIndex=0;
  
  c.innerHTML=`<h3>${esc(o.title||'Untitled order')}</h3>
-  <div class="meta">${o.customer?`<span>${esc(o.customer)}</span>`:''}${o.qty?`<span>Qty ${esc(o.qty)}</span>`:''}</div>
+  <div class="meta">${o.customer?`<span>${esc(o.customer)}</span>`:''}${o.qty?`<span>Qty ${esc(o.qty)}</span>`:''}</div>${moneyLine(o)}
   <button class="mv" type="button" aria-label="Move to next column" title="Move to next column">→</button>`;
  c.querySelector('.mv').addEventListener('click',e=>{e.stopPropagation();const i=COLS.findIndex(x=>x[0]===colOf(o));if(i<COLS.length-1)moveTo(o.id,COLS[i+1][0]);});
  c.addEventListener('keydown',e=>{if(e.key==='Enter')editOrder(o);});
@@ -518,7 +535,7 @@ function dragify(card,o){
  addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx;if(!moved&&Math.abs(dx)>4){moved=true;b.classList.add('panning');}if(moved){b.scrollLeft=sl-dx;e.preventDefault();}});
  addEventListener('pointerup',()=>{if(!down)return;down=false;if(moved){b.classList.remove('panning');const cols=[...b.querySelectorAll('.col')];let best=null,d=1e9;cols.forEach(c=>{const x=Math.abs(c.offsetLeft-18-b.scrollLeft);if(x<d){d=x;best=c;}});if(best)b.scrollTo({left:best.offsetLeft-18,behavior:'smooth'});}});
 })();
-function hit(x,y){const el=document.elementFromPoint(x,y);if(!el)return{};const chip=el.closest('#colNav button');if(chip)return{key:chip.dataset.k,chip};const col=el.closest('.col');return col?{key:col.dataset.col,col}:{};}
+function hit(x,y){const el=document.elementFromPoint(x,y);if(!el)return{};const chip=el.closest('#colNav button');if(chip)return chip.dataset.k===DUES?{}:{key:chip.dataset.k,chip};const col=el.closest('.col');return col&&col.dataset.col!==DUES?{key:col.dataset.col,col}:{};}
 async function moveTo(id,status,beforeId){
  const o=orders.find(x=>x.id===id);if(!o)return;
  const list=orders.filter(x=>colOf(x)===status&&x.id!==id).sort((a,b)=>(a.position||0)-(b.position||0));
@@ -535,6 +552,7 @@ function editOrder(o){
   <label class="field"><span>What to print</span><input name="title" required placeholder="e.g. Wedding cards, 500" value="${esc(o.title)}"></label>
   <label class="field"><span>Customer</span><input name="customer" value="${esc(o.customer)}"></label>
   <div class="two"><label class="field"><span>Quantity</span><input name="qty" value="${esc(o.qty)}"></label><label class="field"><span>Order date</span><div class="dateBox"><input name="odate" type="date" value="${esc(dayOf({created_at:o.created_at})||ymd(new Date()))}"><button type="button" class="calBtn" data-cal="odate" aria-label="Open calendar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5zm2 6h3v3H7v-3z"/></svg></button></div></label></div>
+  <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" inputmode="decimal" placeholder="0" value="${o.total!=null&&o.total!==''?esc(o.total):''}"></label><label class="field"><span>Advance / received ₹</span><input name="paid" inputmode="decimal" placeholder="0" value="${o.paid!=null&&o.paid!==''?esc(o.paid):''}"></label></div>
   <label class="field"><span>Status</span><select name="status">${COLS.map(([k,n])=>`<option value="${esc(k)}"${curCol===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
   <label class="field"><span>Notes</span><textarea name="notes" placeholder="Size, paper, colours, language…">${esc(o.notes)}</textarea></label>
   <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn ghost" data-arch>Archive</button><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add order':'Save'}</button></div></div>
@@ -548,12 +566,14 @@ function editOrder(o){
  if(del)del.onclick=async()=>{if(!confirm('Delete this order? This cannot be undone.'))return;try{await store.del(o.id);orders=orders.filter(x=>x.id!==o.id);render();close();toast('Order deleted');}catch(e){toast('Could not delete. Try again.');}};
  f.addEventListener('submit',async e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(f).entries());const btn=f.querySelector('[type=submit]');btn.disabled=true;
-  const od=d.odate;delete d.odate;const rec=Object.assign({},isNew?{}:o,d);
+  const od=d.odate;delete d.odate;
+  ['total','paid'].forEach(k=>{if(d[k].trim()===''&&(o[k]==null||o[k]===''))delete d[k];else d[k]=num(d[k]);});
+  const rec=Object.assign({},isNew?{}:o,d);
   if(od&&od!==dayOf({created_at:o.created_at}))rec.created_at=od+'T12:00:00Z';else if(isNew)rec.created_at=new Date().toISOString();
   if(isNew){rec.position=nextPos(rec.status);rec.archived=false;if(DEMO)rec.id='d'+Date.now();}
   else if(rec.status!==curCol){rec.position=nextPos(rec.status);}
-  try{const saved=await store.save(rec);const i=orders.findIndex(x=>x.id===saved.id);i<0?orders.push(saved):orders[i]=saved;render();close();toast(isNew?'Order added':'Order saved');}
-  catch(err){btn.disabled=false;toast('Could not save. Check the internet connection and try again.');}
+  try{const saved=await store.save(rec);const i=orders.findIndex(x=>x.id===saved.id);i<0?orders.push(saved):orders[i]=saved;render();if(paysLoaded)renderPays();close();toast(isNew?'Order added':'Order saved');}
+  catch(err){btn.disabled=false;toast(err.status===400&&('total' in d||'paid' in d)?'To save amounts, run payments_setup.sql in Supabase first.':'Could not save. Check the internet connection and try again.');}
  });
 }
 
@@ -675,13 +695,19 @@ function waLink(p){let d=String(p.phone||'').replace(/\D/g,'');if(!d)return'';if
  return 'https://wa.me/'+d+'?text='+encodeURIComponent(t);}
 function renderPays(){
  const m=p=>!pq||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(pq);
- const due=pays.filter(p=>balOf(p)>0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0);
+ const due=pays.filter(p=>balOf(p)>0);const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0);const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
  const now=new Date(),ym=now.getFullYear()+'-'+p2(now.getMonth()+1);
  const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
- $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b></div><div><small>Customers with dues</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase())).size}</b></div><div><small>Received in ${MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
+ $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old dues ${rupee(dueTotal-ordTotal)} · Orders on the board ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers with dues</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>Received in ${MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
  const list=pays.filter(p=>m(p)&&(pf==='all'||(pf==='due'?balOf(p)>0:balOf(p)<=0)))
   .sort((a,b)=>pf==='due'?String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')):String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
  const box=$('#pList');box.innerHTML='';
+ const ol=pf==='clear'?[]:ordDue.filter(o=>!pq||[o.title,o.customer,o.notes].join(' ').toLowerCase().includes(pq));
+ const addOrd=()=>{if(!ol.length)return;const h=document.createElement('p');h.className='pHead';h.textContent='From orders on the board';box.appendChild(h);
+  ol.forEach(o=>{const t=num(o.total),pd=num(o.paid),bal=t-pd;const el=document.createElement('article');el.className='pay ord';
+   el.innerHTML=`<div class="pTop"><div><h3>${esc(o.customer||o.title||'Order')}</h3><p class="pWhat">${esc(o.title||'')} · ${esc(colName(colOf(o)))}</p></div><div class="pBal"><small>Balance</small><b>${rupee(bal)}</b></div></div><div class="pBar"><i style="width:${t?Math.round(Math.min(pd,t)/t*100):0}%"></i></div><p class="pMeta">Total ${rupee(t)} · Advance ${rupee(pd)}</p><div class="pActs"><button type="button" class="btn ghost" data-o>Open order</button></div>`;
+   el.querySelector('[data-o]').onclick=()=>editOrder(o);box.appendChild(el);});};
+ if(!list.length&&ol.length){addOrd();return;}
  if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq?'No payments match the search.':pf==='due'?'No pending payments. Press “Add old payment” to enter dues from before.':pf==='clear'?'No cleared payments yet.':'Nothing here yet. Press “Add old payment” to start.'}</p>`;return;}
  list.forEach(p=>{const bal=balOf(p),tot=num(p.total),pd=Math.min(num(p.paid),tot);const el=document.createElement('article');el.className='pay'+(bal<=0?' clear':'');
   const hist=(p.history||[]).slice(-3).reverse();
@@ -692,6 +718,8 @@ function renderPays(){
    ${hist.length?`<ul class="pHist">${hist.map(h=>`<li>Received ${rupee(h.amount)} on ${fdate(h.date)}${h.mode?' · '+esc(h.mode):''}</li>`).join('')}</ul>`:''}
    <div class="pActs">${bal>0?'<button type="button" class="btn dark" data-rec>+ Payment received</button>':''}${bal>0&&waLink(p)?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(p))}">WhatsApp reminder</a>`:''}<button type="button" class="btn ghost" data-ed>Edit</button></div>`;
   const r=el.querySelector('[data-rec]');if(r)r.onclick=()=>recordPay(p);el.querySelector('[data-ed]').onclick=()=>editPay(p);box.appendChild(el);});
+ if(list.length&&ol.length){const h=document.createElement('p');h.className='pHead';h.textContent='Old payments';box.prepend(h);}
+ addOrd();
 }
 $('#pSearch').addEventListener('input',e=>{pq=e.target.value.trim().toLowerCase();renderPays();});
 $$('[data-pf]').forEach(b=>b.onclick=()=>{pf=b.dataset.pf;$$('[data-pf]').forEach(x=>x.classList.toggle('on',x===b));renderPays();});
@@ -710,13 +738,13 @@ function editPay(p){const isNew=!p;p=p||{};
   <label class="field"><span>Notes</span><textarea name="notes" placeholder="Optional">${esc(p.notes)}</textarea></label>
   <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add payment':'Save'}</button></div></div></form>`);
  const f=bg.querySelector('form');wireDates(f);setTimeout(()=>f.customer.focus(),50);
- const del=bg.querySelector('[data-del]');if(del)del.onclick=async()=>{if(!confirm('Delete this payment record? This cannot be undone.'))return;try{await payStore.del(p.id);pays=pays.filter(x=>x.id!==p.id);renderPays();close();toast('Payment deleted');}catch(e){toast('Could not delete. Try again.');}};
+ const del=bg.querySelector('[data-del]');if(del)del.onclick=async()=>{if(!confirm('Delete this payment record? This cannot be undone.'))return;try{await payStore.del(p.id);pays=pays.filter(x=>x.id!==p.id);renderPays();render();close();toast('Payment deleted');}catch(e){toast('Could not delete. Try again.');}};
  f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f).entries());
   const total=num(d.total),paid=num(d.paid);if(total<=0){toast('Enter the total amount.');return;}
   const rec=Object.assign({},p,{customer:d.customer.trim(),phone:d.phone.trim(),work:d.work.trim(),work_date:d.work_date||null,notes:d.notes.trim(),total,paid});
   if(isNew){rec.history=[];rec.created_at=new Date().toISOString();if(DEMO)rec.id='p'+Date.now();}
   const btn=f.querySelector('[type=submit]');btn.disabled=true;
-  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);i<0?pays.unshift(saved):pays[i]=saved;renderPays();close();toast(isNew?'Payment added':'Saved');}
+  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);i<0?pays.unshift(saved):pays[i]=saved;renderPays();render();close();toast(isNew?'Payment added':'Saved');}
   catch(err){btn.disabled=false;toast('Could not save. Check the internet connection and try again.');}});
 }
 function recordPay(p){const bal=balOf(p);
@@ -729,7 +757,7 @@ function recordPay(p){const bal=balOf(p);
  f.addEventListener('submit',async e=>{e.preventDefault();const amt=num(f.amount.value);if(amt<=0){toast('Enter the amount received.');return;}
   const rec=Object.assign({},p,{paid:num(p.paid)+amt,history:(p.history||[]).concat([{amount:amt,date:f.date.value||ymd(new Date()),mode:f.mode.value}])});
   const btn=f.querySelector('[type=submit]');btn.disabled=true;
-  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);pays[i]=saved;renderPays();close();toast(balOf(saved)>0?`Saved · ${rupee(balOf(saved))} still to collect`:'Fully paid · moved to Cleared');}
+  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);pays[i]=saved;renderPays();render();close();toast(balOf(saved)>0?`Saved · ${rupee(balOf(saved))} still to collect`:'Fully paid · moved to Cleared');}
   catch(err){btn.disabled=false;toast('Could not save. Check the internet connection and try again.');}});
 }
 

@@ -19,3 +19,7 @@ create policy "Admins manage payments" on public.payments
   for all to authenticated using (true) with check (true);
 revoke all on public.payments from anon;
 grant select, insert, update, delete on public.payments to authenticated;
+
+-- Amounts on orders (total and advance), shown on the order cards.
+alter table public.orders add column if not exists total numeric;
+alter table public.orders add column if not exists paid numeric;
