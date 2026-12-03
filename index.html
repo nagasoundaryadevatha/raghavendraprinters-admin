@@ -76,15 +76,17 @@ main{flex:1;min-height:0}
 .colHead b{font-size:15px}
 .colHead span{margin-left:auto;font-size:12px;font-weight:700;background:#fff;border-radius:99px;padding:2px 9px;color:#55524c}
 @media(max-width:600px){.demo{font-size:11.5px;padding:5px 10px}.aFilt{flex-wrap:wrap}.aFilt .aSearch{flex:1 0 100%}.top .brand b{display:none}.topIn{flex-wrap:nowrap;padding:8px 14px}.tabs button{padding:8px 13px}.kTools{gap:8px;padding:10px 14px 4px}.kTools h2{display:none}.kTools input{min-height:40px}}
-.cards{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px 10px;scrollbar-width:thin}
+.cards{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-x:auto;overscroll-behavior-y:contain;touch-action:pan-x pan-y;padding:2px 10px 10px;scrollbar-width:thin}
 .cards>*{flex:none}
 .card{background:#fff;border-radius:14px;padding:12px 12px 10px;border:1px solid #e9e5dc;box-shadow:0 2px 6px rgba(0,0,0,.05);cursor:grab;user-select:none;position:relative}
 .card:active{cursor:grabbing}
 .card.drag{display:none}
 .ph{flex:none;border:2px dashed var(--blue);background:rgba(0,146,221,.08);border-radius:16px;transition:height .12s}
-.card{-webkit-touch-callout:none;-webkit-user-select:none;touch-action:manipulation;transition:transform .25s}
+.card{-webkit-touch-callout:none;-webkit-user-select:none;touch-action:pan-x pan-y;transition:transform .25s}
 .card.press{transform:scale(.96)}
-.board.dragging{scroll-snap-type:none}
+.board.dragging,.board.panning{scroll-snap-type:none}
+.board.panning{cursor:grabbing;user-select:none}
+@media(pointer:fine){.board{cursor:grab}.board .card,.board button{cursor:pointer}}
 body.isDragging{user-select:none;-webkit-user-select:none}
 #colNav button.over{background:#e2ecf3;border-color:var(--blue);outline:2px dashed var(--blue);outline-offset:1px}
 .dragGhost{position:fixed;z-index:100;pointer-events:none;margin:0;transform:rotate(2deg) scale(1.02);box-shadow:0 18px 40px rgba(0,0,0,.22);opacity:.92;cursor:grabbing}
@@ -157,6 +159,42 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
 .toast button{margin-left:12px;background:none;border:0;color:#7fd0ff;font-weight:700;text-decoration:underline}
 .empty{font-size:13px;color:var(--mute);text-align:center;padding:16px 6px}
 
+
+/* payments */
+#tab-payments{max-width:980px;margin:0 auto;padding:16px 18px 110px}
+.pTools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.pTools h2{font-size:26px;font-weight:600;letter-spacing:-.03em;margin-right:auto}
+.pTools input{min-height:40px;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:#fff;width:220px;max-width:100%}
+.pSum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.pSum div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.pSum small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--mute)}
+.pSum b{display:block;font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:4px}
+.pSum .due b{color:var(--red)}
+.pList{display:grid;gap:10px}
+.pay{background:#fff;border:1px solid #e9e5dc;border-radius:16px;padding:14px;box-shadow:0 2px 6px rgba(0,0,0,.04)}
+.pTop{display:flex;gap:12px;align-items:flex-start}
+.pTop>div:first-child{flex:1;min-width:0}
+.pay h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.pay .pWhat{font-size:13.5px;color:#55524c;margin-top:2px}
+.pBal{text-align:right;flex:none}
+.pBal small{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.pBal b{font-size:19px;color:var(--red)}
+.pay.clear .pBal b{color:var(--wa)}
+.pBar{height:6px;background:#efebe2;border-radius:99px;margin:12px 0 8px;overflow:hidden}
+.pBar i{display:block;height:100%;background:var(--wa);border-radius:99px}
+.pMeta{font-size:13px;color:#55524c}
+.pHist{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px dashed var(--line);font-size:12.5px;color:#55524c;display:grid;gap:3px}
+.pActs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pActs .btn{min-height:36px;font-size:14px}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:99px;padding:2px 8px;background:#e5f3ea;color:var(--wa);margin-left:6px;vertical-align:2px}
+.pNote{background:#fff7e6;border:1px solid #f1dcae;border-radius:14px;padding:12px 14px;font-size:14px;color:#6b5420}
+@media(max-width:700px){
+ #tab-payments{padding:12px 14px 110px}
+ .pTools h2{display:none}.pTools input{flex:1 1 100%;width:auto}
+ .pSum{grid-template-columns:1fr 1fr}.pSum .wide{grid-column:1/-1}
+ #newPay{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;min-height:54px;padding:0 22px;font-size:16px;box-shadow:0 10px 28px rgba(17,17,17,.35)}
+}
+
 /* modal */
 .modalBg{position:fixed;inset:0;z-index:200;background:rgba(17,17,17,.55);display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:700px){.modalBg{align-items:center;padding:20px}}
@@ -212,7 +250,7 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
 <div id="app" class="hidden">
  <header class="top"><div class="topIn">
   <div class="brand"><img src="logo.png" alt=""><b>Admin</b></div>
-  <nav class="tabs" aria-label="Sections"><button type="button" data-tab="orders" class="on">Orders</button><button type="button" data-tab="site">Website</button></nav>
+  <nav class="tabs" aria-label="Sections"><button type="button" data-tab="orders" class="on">Orders</button><button type="button" data-tab="payments">Payments</button><button type="button" data-tab="site">Website</button></nav>
   <div class="who"><span id="who"></span><button class="btn sm ghost" id="logout" type="button">Log out</button><button class="btn sm ghost cOnly moreBtn" id="moreBtn" type="button" aria-label="More options"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button></div>
  </div></header>
  <main>
@@ -221,6 +259,12 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
    <div class="kTools"><h2>Orders</h2><input id="search" type="search" placeholder="Search name or item" aria-label="Search orders"><select id="fYear" class="fSel" aria-label="Year the order came in"></select><select id="fMonth" class="fSel" aria-label="Month the order came in"></select><button type="button" class="fClear hidden" id="fClear">Clear</button><button type="button" class="btn ghost cOnly" id="fBtn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg><span>Filter</span></button><button class="btn ghost" id="archBtn" type="button">Archived</button><button class="btn ghost" id="colBtn" type="button">Edit columns</button><button class="btn dark" id="newOrder" type="button"><span aria-hidden="true" class="plus">+</span> New order</button></div>
    <nav class="colNav" id="colNav" aria-label="Jump to column"></nav>
    <div class="board" id="board"></div>
+  </section>
+  <!-- PAYMENTS -->
+  <section id="tab-payments" class="hidden">
+   <div class="pTools"><h2>Payments</h2><input id="pSearch" type="search" placeholder="Search customer, phone or work" aria-label="Search payments"><div class="seg" role="group" aria-label="Show"><button type="button" data-pf="due" class="on">To collect</button><button type="button" data-pf="clear">Cleared</button><button type="button" data-pf="all">All</button></div><button class="btn dark" id="newPay" type="button"><span aria-hidden="true" style="font-size:20px;line-height:1">+</span> Add old payment</button></div>
+   <div class="pSum" id="pSum"></div>
+   <div class="pList" id="pList"></div>
   </section>
   <!-- WEBSITE -->
   <section id="tab-site" class="hidden">
@@ -291,7 +335,8 @@ sess?setTimeout(start,0):$('#login').classList.remove('hidden');
 /* ---------------- tabs ---------------- */
 $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{
  $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
- $('#tab-orders').classList.toggle('hidden',b.dataset.tab!=='orders');$('#tab-site').classList.toggle('hidden',b.dataset.tab!=='site');
+ ['orders','payments','site'].forEach(t=>$('#tab-'+t).classList.toggle('hidden',b.dataset.tab!==t));
+ if(b.dataset.tab==='payments'&&!paysLoaded)loadPays();
  if(b.dataset.tab==='site'&&!frameLoaded)openPage($('#pageSel').value);
 }));
 
@@ -466,6 +511,13 @@ function dragify(card,o){
  card.addEventListener('lostpointercapture',e=>{if(started&&e.pointerId===pid){finish(true);pid=null;}});
  function place(){if(ghost){ghost.style.left=(lx-ox)+'px';ghost.style.top=(ly-oy)+'px';}}
 }
+
+/* computer: hold the mouse on an empty part of the board and drag sideways to move between columns */
+(function(){const b=$('#board');let down=false,sx=0,sl=0,moved=false;
+ b.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('.card,button,a,input,select'))return;down=true;moved=false;sx=e.clientX;sl=b.scrollLeft;});
+ addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx;if(!moved&&Math.abs(dx)>4){moved=true;b.classList.add('panning');}if(moved){b.scrollLeft=sl-dx;e.preventDefault();}});
+ addEventListener('pointerup',()=>{if(!down)return;down=false;if(moved){b.classList.remove('panning');const cols=[...b.querySelectorAll('.col')];let best=null,d=1e9;cols.forEach(c=>{const x=Math.abs(c.offsetLeft-18-b.scrollLeft);if(x<d){d=x;best=c;}});if(best)b.scrollTo({left:best.offsetLeft-18,behavior:'smooth'});}});
+})();
 function hit(x,y){const el=document.elementFromPoint(x,y);if(!el)return{};const chip=el.closest('#colNav button');if(chip)return{key:chip.dataset.k,chip};const col=el.closest('.col');return col?{key:col.dataset.col,col}:{};}
 async function moveTo(id,status,beforeId){
  const o=orders.find(x=>x.id===id);if(!o)return;
@@ -594,6 +646,92 @@ function openColumns(){
  draw();
 }
 $('#colBtn').onclick=openColumns;
+
+
+/* ================= PAYMENTS (old dues, separate from orders) ================= */
+let pays=[],paysLoaded=false,pq='',pf='due';
+const rupee=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^0-9.]/g,''));return isNaN(n)?0:n;};
+const balOf=p=>Math.max(0,num(p.total)-num(p.paid));
+const fdate=v=>v?new Date(String(v).length===10?v+'T00:00':v).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
+const payStore={
+ async list(){if(DEMO)return LS.get('rp_demo_pays')||[];
+  let out=[],from=0;const N=1000;
+  for(;;){const r=await api('/rest/v1/payments?select=*&order=created_at.desc',{headers:{Range:from+'-'+(from+N-1),'Range-Unit':'items'}});
+   if(!r.ok){const e=new Error('load');e.status=r.status;throw e;}const rows=await r.json();out=out.concat(rows);if(rows.length<N)break;from+=N;}
+  return out;},
+ async save(p){if(DEMO){const all=LS.get('rp_demo_pays')||[];const i=all.findIndex(x=>x.id===p.id);i<0?all.unshift(p):all[i]=p;LS.set('rp_demo_pays',all);return p;}
+  const body=Object.assign({},p);if(!body.id)delete body.id;body.updated_at=new Date().toISOString();
+  const r=await api('/rest/v1/payments?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error('save');return (await r.json())[0];},
+ async del(id){if(DEMO){LS.set('rp_demo_pays',(LS.get('rp_demo_pays')||[]).filter(x=>x.id!==id));return;}
+  const r=await api('/rest/v1/payments?id=eq.'+encodeURIComponent(id),{method:'DELETE'});if(!r.ok)throw new Error('del');}
+};
+async function loadPays(){$('#pList').innerHTML='<p class="empty">Loading payments…</p>';$('#pSum').innerHTML='';
+ try{pays=await payStore.list();paysLoaded=true;renderPays();}
+ catch(e){$('#pList').innerHTML=e.status===404||e.status===400?'<div class="pNote"><b>One more step is needed.</b> The payments list needs a one-time database update: run <b>payments_setup.sql</b> in Supabase → SQL Editor, then reload this page.</div>':'<p class="empty">Could not load payments. Check the internet connection, then <button class="btn sm" onclick="location.reload()">try again</button>.</p>';}}
+function waLink(p){let d=String(p.phone||'').replace(/\D/g,'');if(!d)return'';if(d.length===10)d='91'+d;
+ const t=`Namaste ${p.customer||''}, this is Raghavendra Printers, Madanapalle. A balance of ${rupee(balOf(p))} is pending${p.work?' for '+p.work:''}. Kindly pay when convenient. Thank you.`;
+ return 'https://wa.me/'+d+'?text='+encodeURIComponent(t);}
+function renderPays(){
+ const m=p=>!pq||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(pq);
+ const due=pays.filter(p=>balOf(p)>0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0);
+ const now=new Date(),ym=now.getFullYear()+'-'+p2(now.getMonth()+1);
+ const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
+ $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b></div><div><small>Customers with dues</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase())).size}</b></div><div><small>Received in ${MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
+ const list=pays.filter(p=>m(p)&&(pf==='all'||(pf==='due'?balOf(p)>0:balOf(p)<=0)))
+  .sort((a,b)=>pf==='due'?String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')):String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
+ const box=$('#pList');box.innerHTML='';
+ if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq?'No payments match the search.':pf==='due'?'No pending payments. Press “Add old payment” to enter dues from before.':pf==='clear'?'No cleared payments yet.':'Nothing here yet. Press “Add old payment” to start.'}</p>`;return;}
+ list.forEach(p=>{const bal=balOf(p),tot=num(p.total),pd=Math.min(num(p.paid),tot);const el=document.createElement('article');el.className='pay'+(bal<=0?' clear':'');
+  const hist=(p.history||[]).slice(-3).reverse();
+  el.innerHTML=`<div class="pTop"><div><h3>${esc(p.customer||'Customer')}${bal<=0?'<span class="badge">Cleared</span>':''}</h3><p class="pWhat">${[p.work&&esc(p.work),p.work_date&&fdate(p.work_date),p.phone&&esc(p.phone)].filter(Boolean).join(' · ')}</p></div>
+   <div class="pBal"><small>${bal>0?'Balance':'Paid'}</small><b>${rupee(bal>0?bal:tot)}</b></div></div>
+   <div class="pBar"><i style="width:${tot?Math.round(pd/tot*100):0}%"></i></div>
+   <p class="pMeta">Total ${rupee(tot)} · Received ${rupee(num(p.paid))}${p.notes?' · '+esc(p.notes):''}</p>
+   ${hist.length?`<ul class="pHist">${hist.map(h=>`<li>Received ${rupee(h.amount)} on ${fdate(h.date)}${h.mode?' · '+esc(h.mode):''}</li>`).join('')}</ul>`:''}
+   <div class="pActs">${bal>0?'<button type="button" class="btn dark" data-rec>+ Payment received</button>':''}${bal>0&&waLink(p)?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(p))}">WhatsApp reminder</a>`:''}<button type="button" class="btn ghost" data-ed>Edit</button></div>`;
+  const r=el.querySelector('[data-rec]');if(r)r.onclick=()=>recordPay(p);el.querySelector('[data-ed]').onclick=()=>editPay(p);box.appendChild(el);});
+}
+$('#pSearch').addEventListener('input',e=>{pq=e.target.value.trim().toLowerCase();renderPays();});
+$$('[data-pf]').forEach(b=>b.onclick=()=>{pf=b.dataset.pf;$$('[data-pf]').forEach(x=>x.classList.toggle('on',x===b));renderPays();});
+$('#newPay').onclick=()=>editPay(null);
+const calSvg='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5zm2 6h3v3H7v-3z"/></svg>';
+function wireDates(f){f.querySelectorAll('.dateBox').forEach(bx=>{const dIn=bx.querySelector('input');const o=()=>{try{dIn.showPicker()}catch(_){dIn.focus()}};bx.querySelector('.calBtn').onclick=o;dIn.addEventListener('click',o);});}
+function editPay(p){const isNew=!p;p=p||{};
+ const {bg,close}=sheet(`<form><h2>${isNew?'Add old payment':'Edit payment'}</h2>
+  <p style="color:#55524c;font-size:14px;margin:-8px 0 14px">For money a customer still owes from earlier work. This does not create an order on the board.</p>
+  <label class="field"><span>Customer</span><input name="customer" required value="${esc(p.customer)}" placeholder="Name or shop"></label>
+  <div class="two"><label class="field"><span>Phone</span><input name="phone" type="tel" inputmode="tel" value="${esc(p.phone)}" placeholder="For WhatsApp reminder"></label>
+  <label class="field"><span>Work date</span><div class="dateBox"><input name="work_date" type="date" value="${esc(p.work_date||'')}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
+  <label class="field"><span>For what work</span><input name="work" value="${esc(p.work)}" placeholder="e.g. Wedding cards, 500"></label>
+  <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" required inputmode="decimal" value="${p.total!=null?esc(p.total):''}" placeholder="0"></label>
+  <label class="field"><span>${isNew?'Already received ₹':'Received so far ₹'}</span><input name="paid" inputmode="decimal" value="${p.paid!=null?esc(p.paid):''}" placeholder="0"></label></div>
+  <label class="field"><span>Notes</span><textarea name="notes" placeholder="Optional">${esc(p.notes)}</textarea></label>
+  <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add payment':'Save'}</button></div></div></form>`);
+ const f=bg.querySelector('form');wireDates(f);setTimeout(()=>f.customer.focus(),50);
+ const del=bg.querySelector('[data-del]');if(del)del.onclick=async()=>{if(!confirm('Delete this payment record? This cannot be undone.'))return;try{await payStore.del(p.id);pays=pays.filter(x=>x.id!==p.id);renderPays();close();toast('Payment deleted');}catch(e){toast('Could not delete. Try again.');}};
+ f.addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f).entries());
+  const total=num(d.total),paid=num(d.paid);if(total<=0){toast('Enter the total amount.');return;}
+  const rec=Object.assign({},p,{customer:d.customer.trim(),phone:d.phone.trim(),work:d.work.trim(),work_date:d.work_date||null,notes:d.notes.trim(),total,paid});
+  if(isNew){rec.history=[];rec.created_at=new Date().toISOString();if(DEMO)rec.id='p'+Date.now();}
+  const btn=f.querySelector('[type=submit]');btn.disabled=true;
+  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);i<0?pays.unshift(saved):pays[i]=saved;renderPays();close();toast(isNew?'Payment added':'Saved');}
+  catch(err){btn.disabled=false;toast('Could not save. Check the internet connection and try again.');}});
+}
+function recordPay(p){const bal=balOf(p);
+ const {bg,close}=sheet(`<form><h2>Payment received</h2><p style="color:#55524c;font-size:14px;margin:-8px 0 14px">${esc(p.customer||'')} · balance ${rupee(bal)}</p>
+  <div class="two"><label class="field"><span>Amount ₹</span><input name="amount" required inputmode="decimal" value="${bal}"></label>
+  <label class="field"><span>Date</span><div class="dateBox"><input name="date" type="date" value="${ymd(new Date())}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
+  <label class="field"><span>Paid by</span><select name="mode"><option>Cash</option><option>UPI / PhonePe / GPay</option><option>Bank transfer</option><option>Cheque</option></select></label>
+  <div class="mFoot"><div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">Save</button></div></div></form>`);
+ const f=bg.querySelector('form');wireDates(f);
+ f.addEventListener('submit',async e=>{e.preventDefault();const amt=num(f.amount.value);if(amt<=0){toast('Enter the amount received.');return;}
+  const rec=Object.assign({},p,{paid:num(p.paid)+amt,history:(p.history||[]).concat([{amount:amt,date:f.date.value||ymd(new Date()),mode:f.mode.value}])});
+  const btn=f.querySelector('[type=submit]');btn.disabled=true;
+  try{const saved=await payStore.save(rec);const i=pays.findIndex(x=>x.id===saved.id);pays[i]=saved;renderPays();close();toast(balOf(saved)>0?`Saved · ${rupee(balOf(saved))} still to collect`:'Fully paid · moved to Cleared');}
+  catch(err){btn.disabled=false;toast('Could not save. Check the internet connection and try again.');}});
+}
 
 /* ================= WEBSITE EDITOR ================= */
 let defaults=null,frameLoaded=false,siteDirty=false,curPage='index',sel=null,doc=null;
