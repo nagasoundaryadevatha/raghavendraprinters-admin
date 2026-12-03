@@ -716,9 +716,10 @@ function openRange(){const t=new Date(),Y=t.getFullYear(),M=t.getMonth();const d
  bg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=pre[+b.dataset.p];f.from.value=p[1];f.to.value=p[2];bg.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));});
  bg.querySelector('[data-all]').onclick=()=>{setRange('','');close();};
  f.addEventListener('submit',e=>{e.preventDefault();setRange(f.from.value,f.to.value);close();});}
+const inPayCol=o=>/pay/i.test(colName(colOf(o)));
 function renderPays(){
  const m=p=>!pq||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(pq);
- const due=pays.filter(p=>isOpen(p)&&inPR(billDay(p)));const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0&&inPR(dayOf(o)));const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
+ const due=pays.filter(p=>isOpen(p)&&inPR(billDay(p)));const ordDue=orders.filter(o=>(inPayCol(o)||num(o.total)-num(o.paid)>0)&&inPR(dayOf(o)));const ordTotal=ordDue.reduce((a,o)=>a+Math.max(0,num(o.total)-num(o.paid)),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
  const now=new Date(),ym=now.getFullYear()+'-'+p2(now.getMonth()+1);
  const ranged=!!(PR.from||PR.to);const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>ranged?inPR(String(h.date||'').slice(0,10)):String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
  $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old bills ${rupee(dueTotal-ordTotal)} · Orders ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers who owe</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>${ranged?'Received in these dates':'Received in '+MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
@@ -726,9 +727,10 @@ function renderPays(){
   .sort((a,b)=>pf==='due'?String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')):String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
  const box=$('#pList');box.innerHTML='';
  const ol=pf==='clear'?[]:ordDue.filter(o=>!pq||[o.title,o.customer,o.notes].join(' ').toLowerCase().includes(pq));
- const addOrd=()=>{if(!ol.length)return;const h=document.createElement('p');h.className='pHead';h.textContent='Orders with balance';box.appendChild(h);
-  ol.forEach(o=>{const t=num(o.total),pd=num(o.paid),bal=t-pd;const el=document.createElement('article');el.className='pay ord';
-   el.innerHTML=`<div class="pTop"><div><h3>${esc(o.customer||o.title||'Order')}</h3><p class="pWhat">${esc(o.title||'')} · ${esc(colName(colOf(o)))}</p></div><div class="pBal"><small>Balance</small><b>${rupee(bal)}</b></div></div><div class="pBar"><i style="width:${t?Math.round(Math.min(pd,t)/t*100):0}%"></i></div><p class="pMeta">Total ${rupee(t)} · Advance ${rupee(pd)}</p><div class="pActs"><button type="button" class="btn ghost" data-o>Open order</button></div>`;
+ const addOrd=()=>{if(!ol.length)return;const h=document.createElement('p');h.className='pHead';h.textContent='Orders to collect';box.appendChild(h);
+  ol.forEach(o=>{const t=num(o.total),pd=num(o.paid),bal=Math.max(0,t-pd);const el=document.createElement('article');el.className='pay ord';
+   const wl=bal>0?waLink({customer:o.customer,work:o.title,phone:o.phone,total:t,paid:pd}):'';
+   el.innerHTML=`<div class="pTop"><div><h3>${esc(o.customer||o.title||'Order')}</h3><p class="pWhat">${[o.customer&&o.title&&esc(o.title),o.phone&&esc(o.phone),esc(colName(colOf(o)))].filter(Boolean).join(' · ')}</p></div><div class="pBal">${!t?'<small>Amount</small><b style="color:var(--mute);font-size:15px">Not entered</b>':`<small>${bal>0?'Balance':'Paid'}</small><b${bal>0?'':' style="color:var(--wa)"'}>${rupee(bal>0?bal:t)}</b>`}</div></div>${t?`<div class="pBar"><i style="width:${Math.round(Math.min(pd,t)/t*100)}%"></i></div>`:''}<p class="pMeta">Total ${t?rupee(t):'not entered'} · Received ${rupee(pd)}</p><div class="pActs"><button type="button" class="btn ghost" data-o>${t?'Open order':'Open order to add amount'}</button>${wl?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(wl)}">WhatsApp reminder</a>`:''}</div>`;
    el.querySelector('[data-o]').onclick=()=>editOrder(o);box.appendChild(el);});};
  if(!list.length&&ol.length){addOrd();return;}
  if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq||PR.from||PR.to?'Nothing matches the search or dates.':pf==='due'?'Nothing to collect. Press “Add old bill” to enter money owed from before.':pf==='clear'?'Nothing cleared yet.':'Nothing here yet. Press “Add old bill” to start.'}</p>`;return;}
