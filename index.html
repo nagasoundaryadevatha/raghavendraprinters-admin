@@ -170,7 +170,7 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
 #tab-payments{max-width:980px;margin:0 auto;padding:16px 18px 110px}
 .pTools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .pTools h2{font-size:26px;font-weight:600;letter-spacing:-.03em;margin-right:auto}
-.pTools input{min-height:40px;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:#fff;width:220px;max-width:100%}
+.pTools input{min-height:40px;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:#fff;flex:1 1 160px;min-width:0;max-width:260px}
 .pSum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
 .pSum div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .pSum small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--mute)}
@@ -193,6 +193,10 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
 .pActs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .pActs .btn{min-height:36px;font-size:14px}
 .badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:99px;padding:2px 8px;background:#e5f3ea;color:var(--wa);margin-left:6px;vertical-align:2px}
+#pRange.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.two>*{min-width:0}.dateBox input{min-width:0;width:100%}
+@media(max-width:420px){.modal .two.dates{grid-template-columns:1fr}}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .pNote{background:#fff7e6;border:1px solid #f1dcae;border-radius:14px;padding:12px 14px;font-size:14px;color:#6b5420}
 @media(max-width:700px){
  #tab-payments{padding:12px 14px 110px}
@@ -268,7 +272,7 @@ body.isDragging,body.isDragging *{cursor:grabbing!important}
   </section>
   <!-- PAYMENTS -->
   <section id="tab-payments" class="hidden">
-   <div class="pTools"><h2>Dues</h2><input id="pSearch" type="search" placeholder="Search customer, phone or work" aria-label="Search dues"><div class="seg" role="group" aria-label="Show"><button type="button" data-pf="due" class="on">To collect</button><button type="button" data-pf="clear">Cleared</button><button type="button" data-pf="all">All</button></div><button class="btn dark" id="newPay" type="button"><span aria-hidden="true" style="font-size:20px;line-height:1">+</span> Add old bill</button></div>
+   <div class="pTools"><h2>Dues</h2><input id="pSearch" type="search" placeholder="Search customer, phone or work" aria-label="Search dues"><div class="seg" role="group" aria-label="Show"><button type="button" data-pf="due" class="on">To collect</button><button type="button" data-pf="clear">Cleared</button><button type="button" data-pf="all">All</button></div><button type="button" class="btn ghost" id="pRange"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5z"/></svg><span>All dates</span></button><button type="button" class="fClear hidden" id="pRangeClr">Clear</button><button class="btn dark" id="newPay" type="button"><span aria-hidden="true" style="font-size:20px;line-height:1">+</span> Add old bill</button></div>
    <div class="pSum" id="pSum"></div>
    <div class="pList" id="pList"></div>
   </section>
@@ -342,7 +346,7 @@ sess?setTimeout(start,0):$('#login').classList.remove('hidden');
 $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{
  $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
  ['orders','payments','site'].forEach(t=>$('#tab-'+t).classList.toggle('hidden',b.dataset.tab!==t));
- if(b.dataset.tab==='payments'&&!paysLoaded)loadPays();
+ if(b.dataset.tab==='payments'){if(paysLoaded)renderPays();else loadPays();}
  if(b.dataset.tab==='site'&&!frameLoaded)openPage($('#pageSel').value);
 }));
 
@@ -693,13 +697,30 @@ async function loadPays(){$('#pList').innerHTML='<p class="empty">Loading…</p>
 function waLink(p){let d=String(p.phone||'').replace(/\D/g,'');if(!d)return'';if(d.length===10)d='91'+d;
  const t=`Namaste ${p.customer||''}, this is Raghavendra Printers, Madanapalle. A balance of ${rupee(balOf(p))} is pending${p.work?' for '+p.work:''}. Kindly pay when convenient. Thank you.`;
  return 'https://wa.me/'+d+'?text='+encodeURIComponent(t);}
+let PR=Object.assign({from:'',to:''},LS.get('rp_dues_range')||{});
+const billDay=p=>p.work_date||dayOf({created_at:p.created_at});
+const inPR=d=>(!PR.from&&!PR.to)||(!!d&&(!PR.from||d>=PR.from)&&(!PR.to||d<=PR.to));
+const sd=v=>new Date(v+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+function rangeLabel(){if(!PR.from&&!PR.to)return'All dates';if(PR.from&&PR.to)return sd(PR.from)+' – '+sd(PR.to);return PR.from?'From '+sd(PR.from):'Up to '+sd(PR.to);}
+function setRange(from,to){if(from&&to&&from>to)[from,to]=[to,from];PR={from:from||'',to:to||''};LS.set('rp_dues_range',PR);const b=$('#pRange');b.querySelector('span').textContent=rangeLabel();b.classList.toggle('on',!!(PR.from||PR.to));$('#pRangeClr').classList.toggle('hidden',!PR.from&&!PR.to);if(paysLoaded)renderPays();}
+function openRange(){const t=new Date(),Y=t.getFullYear(),M=t.getMonth();const d=x=>ymd(x);
+ const pre=[['This month',d(new Date(Y,M,1)),d(t)],['Last month',d(new Date(Y,M-1,1)),d(new Date(Y,M,0))],['Last 3 months',d(new Date(Y,M-2,1)),d(t)],['Last 6 months',d(new Date(Y,M-5,1)),d(t)],['This year',Y+'-01-01',d(t)],['Last year',(Y-1)+'-01-01',(Y-1)+'-12-31']];
+ const {bg,close}=sheet(`<form><h2>Show dues by date</h2><p style="color:#55524c;font-size:14px;margin:-8px 0 14px">Old bills use the work date. Orders use the order date.</p>
+  <div class="presets">${pre.map((p,i)=>`<button type="button" class="chip${PR.from===p[1]&&PR.to===p[2]?' on':''}" data-p="${i}">${p[0]}</button>`).join('')}</div>
+  <div class="two dates"><label class="field"><span>From</span><div class="dateBox"><input name="from" type="date" value="${PR.from}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label>
+  <label class="field"><span>To</span><div class="dateBox"><input name="to" type="date" value="${PR.to}"><button type="button" class="calBtn" aria-label="Open calendar">${calSvg}</button></div></label></div>
+  <div class="mFoot"><button type="button" class="btn ghost" data-all>Show all dates</button><div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">Apply</button></div></div></form>`);
+ const f=bg.querySelector('form');wireDates(f);
+ bg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=pre[+b.dataset.p];f.from.value=p[1];f.to.value=p[2];bg.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));});
+ bg.querySelector('[data-all]').onclick=()=>{setRange('','');close();};
+ f.addEventListener('submit',e=>{e.preventDefault();setRange(f.from.value,f.to.value);close();});}
 function renderPays(){
  const m=p=>!pq||[p.customer,p.phone,p.work,p.notes].join(' ').toLowerCase().includes(pq);
- const due=pays.filter(p=>balOf(p)>0);const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0);const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
+ const due=pays.filter(p=>balOf(p)>0&&inPR(billDay(p)));const ordDue=orders.filter(o=>num(o.total)-num(o.paid)>0&&inPR(dayOf(o)));const ordTotal=ordDue.reduce((a,o)=>a+num(o.total)-num(o.paid),0);const dueTotal=due.reduce((a,p)=>a+balOf(p),0)+ordTotal;
  const now=new Date(),ym=now.getFullYear()+'-'+p2(now.getMonth()+1);
- const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
- $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old bills ${rupee(dueTotal-ordTotal)} · Orders ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers who owe</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>Received in ${MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
- const list=pays.filter(p=>m(p)&&(pf==='all'||(pf==='due'?balOf(p)>0:balOf(p)<=0)))
+ const ranged=!!(PR.from||PR.to);const month=pays.reduce((a,p)=>a+(p.history||[]).filter(h=>ranged?inPR(String(h.date||'').slice(0,10)):String(h.date||'').slice(0,7)===ym).reduce((x,h)=>x+num(h.amount),0),0);
+ $('#pSum').innerHTML=`<div class="due wide"><small>To collect</small><b>${rupee(dueTotal)}</b>${ordTotal?`<span style="font-size:12.5px;color:#55524c">Old bills ${rupee(dueTotal-ordTotal)} · Orders ${rupee(ordTotal)}</span>`:''}</div><div><small>Customers who owe</small><b>${new Set(due.map(p=>(p.customer||'').trim().toLowerCase()).concat(ordDue.map(o=>(o.customer||o.title||'').trim().toLowerCase()))).size}</b></div><div><small>${ranged?'Received in these dates':'Received in '+MONTHS[now.getMonth()]}</small><b>${rupee(month)}</b></div>`;
+ const list=pays.filter(p=>m(p)&&inPR(billDay(p))&&(pf==='all'||(pf==='due'?balOf(p)>0:balOf(p)<=0)))
   .sort((a,b)=>pf==='due'?String(a.work_date||a.created_at||'').localeCompare(String(b.work_date||b.created_at||'')):String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
  const box=$('#pList');box.innerHTML='';
  const ol=pf==='clear'?[]:ordDue.filter(o=>!pq||[o.title,o.customer,o.notes].join(' ').toLowerCase().includes(pq));
@@ -708,7 +729,7 @@ function renderPays(){
    el.innerHTML=`<div class="pTop"><div><h3>${esc(o.customer||o.title||'Order')}</h3><p class="pWhat">${esc(o.title||'')} · ${esc(colName(colOf(o)))}</p></div><div class="pBal"><small>Balance</small><b>${rupee(bal)}</b></div></div><div class="pBar"><i style="width:${t?Math.round(Math.min(pd,t)/t*100):0}%"></i></div><p class="pMeta">Total ${rupee(t)} · Advance ${rupee(pd)}</p><div class="pActs"><button type="button" class="btn ghost" data-o>Open order</button></div>`;
    el.querySelector('[data-o]').onclick=()=>editOrder(o);box.appendChild(el);});};
  if(!list.length&&ol.length){addOrd();return;}
- if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq?'Nothing matches the search.':pf==='due'?'Nothing to collect. Press “Add old bill” to enter money owed from before.':pf==='clear'?'Nothing cleared yet.':'Nothing here yet. Press “Add old bill” to start.'}</p>`;return;}
+ if(!list.length){box.innerHTML=`<p class="empty" style="padding:30px 10px">${pq||PR.from||PR.to?'Nothing matches the search or dates.':pf==='due'?'Nothing to collect. Press “Add old bill” to enter money owed from before.':pf==='clear'?'Nothing cleared yet.':'Nothing here yet. Press “Add old bill” to start.'}</p>`;return;}
  list.forEach(p=>{const bal=balOf(p),tot=num(p.total),pd=Math.min(num(p.paid),tot);const el=document.createElement('article');el.className='pay'+(bal<=0?' clear':'');
   const hist=(p.history||[]).slice(-3).reverse();
   el.innerHTML=`<div class="pTop"><div><h3>${esc(p.customer||'Customer')}${bal<=0?'<span class="badge">Cleared</span>':''}</h3><p class="pWhat">${[p.work&&esc(p.work),p.work_date&&fdate(p.work_date),p.phone&&esc(p.phone)].filter(Boolean).join(' · ')}</p></div>
@@ -724,6 +745,8 @@ function renderPays(){
 $('#pSearch').addEventListener('input',e=>{pq=e.target.value.trim().toLowerCase();renderPays();});
 $$('[data-pf]').forEach(b=>b.onclick=()=>{pf=b.dataset.pf;$$('[data-pf]').forEach(x=>x.classList.toggle('on',x===b));renderPays();});
 $('#newPay').onclick=()=>editPay(null);
+$('#pRange').onclick=openRange;$('#pRangeClr').onclick=()=>setRange('','');
+setTimeout(()=>setRange(PR.from,PR.to),0);
 const calSvg='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5zm2 6h3v3H7v-3z"/></svg>';
 function wireDates(f){f.querySelectorAll('.dateBox').forEach(bx=>{const dIn=bx.querySelector('input');const o=()=>{try{dIn.showPicker()}catch(_){dIn.focus()}};bx.querySelector('.calBtn').onclick=o;dIn.addEventListener('click',o);});}
 function editPay(p){const isNew=!p;p=p||{};
