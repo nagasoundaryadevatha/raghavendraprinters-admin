@@ -370,7 +370,7 @@ const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 function dayOf(o){const v=o.created_at;if(!v)return null;if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;const d=new Date(v);return isNaN(d)?null:ymd(d);}
 let FIL=Object.assign({y:'',m:''},LS.get('rp_order_filter')||{});
 function inPeriod(o,f){f=f||FIL;if(!f.y&&!f.m)return true;const d=dayOf(o);if(!d)return false;return (!f.y||d.slice(0,4)===f.y)&&(!f.m||+d.slice(5,7)===+f.m);}
-const visible=o=>inPeriod(o)&&(!q||[o.title,o.customer,o.notes].join(' ').toLowerCase().includes(q));
+const visible=o=>inPeriod(o)&&(!q||[o.title,o.customer,o.phone,o.notes].join(' ').toLowerCase().includes(q));
 function yearList(){const cur=new Date().getFullYear();const ys=new Set([cur,cur-1,cur-2]);orders.forEach(o=>{const d=dayOf(o);if(d)ys.add(+d.slice(0,4));});if(FIL.y)ys.add(+FIL.y);return [...ys].sort((a,b)=>b-a);}
 function fillFilters(ySel,mSel,f){ySel.innerHTML='<option value="">All years</option>'+yearList().map(y=>`<option${String(y)===f.y?' selected':''}>${y}</option>`).join('');
  mSel.innerHTML='<option value="">All months</option>'+MONTHS.map((n,i)=>`<option value="${i+1}"${String(i+1)===String(f.m)?' selected':''}>${n}</option>`).join('');
@@ -455,8 +455,8 @@ function moneyLine(o){const t=num(o.total),pd=num(o.paid);if(!t&&!pd)return'';
 function cardEl(o){
  const c=document.createElement('article');c.className='card';c.dataset.id=o.id;c.tabIndex=0;
  
- c.innerHTML=`<h3>${esc(o.title||'Untitled order')}</h3>
-  <div class="meta">${o.customer?`<span>${esc(o.customer)}</span>`:''}${o.qty?`<span>Qty ${esc(o.qty)}</span>`:''}</div>${moneyLine(o)}
+ c.innerHTML=`<h3>${esc(o.title||o.customer||'New order')}</h3>
+  <div class="meta">${o.customer&&o.title?`<span>${esc(o.customer)}</span>`:''}${o.phone?`<span>${esc(o.phone)}</span>`:''}${o.qty?`<span>Qty ${esc(o.qty)}</span>`:''}</div>${moneyLine(o)}
   <button class="mv" type="button" aria-label="Move to next column" title="Move to next column">→</button>`;
  c.querySelector('.mv').addEventListener('click',e=>{e.stopPropagation();const i=COLS.findIndex(x=>x[0]===colOf(o));if(i<COLS.length-1)moveTo(o.id,COLS[i+1][0]);});
  c.addEventListener('keydown',e=>{if(e.key==='Enter')editOrder(o);});
@@ -553,15 +553,14 @@ function editOrder(o){
  const bg=document.createElement('div');bg.className='modalBg';
  bg.innerHTML=`<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <h2 id="mTitle">${isNew?'New order':'Edit order'}</h2>
-  <label class="field"><span>What to print</span><input name="title" required placeholder="e.g. Wedding cards, 500" value="${esc(o.title)}"></label>
-  <label class="field"><span>Customer</span><input name="customer" value="${esc(o.customer)}"></label>
-  <div class="two"><label class="field"><span>Quantity</span><input name="qty" value="${esc(o.qty)}"></label><label class="field"><span>Order date</span><div class="dateBox"><input name="odate" type="date" value="${esc(dayOf({created_at:o.created_at})||ymd(new Date()))}"><button type="button" class="calBtn" data-cal="odate" aria-label="Open calendar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5zm2 6h3v3H7v-3z"/></svg></button></div></label></div>
-  <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" inputmode="decimal" placeholder="0" value="${o.total!=null&&o.total!==''?esc(o.total):''}"></label><label class="field"><span>Advance / received ₹</span><input name="paid" inputmode="decimal" placeholder="0" value="${o.paid!=null&&o.paid!==''?esc(o.paid):''}"></label></div>
+  <label class="field"><span>Customer name</span><input name="customer" value="${esc(o.customer)}" placeholder="Name or shop"></label>
+  <label class="field"><span>Customer phone number</span><input name="phone" type="tel" inputmode="tel" value="${esc(o.phone)}" placeholder="For WhatsApp"></label>
+  <label class="field"><span>For what work</span><input name="title" value="${esc(o.title)}" placeholder="e.g. Wedding cards, 500"></label>
+  <div class="two"><label class="field"><span>Total amount ₹</span><input name="total" inputmode="decimal" placeholder="0" value="${num(o.total)?esc(o.total):''}"></label><label class="field"><span>Already received ₹</span><input name="paid" inputmode="decimal" placeholder="0" value="${num(o.paid)?esc(o.paid):''}"></label></div>
   <label class="field"><span>Status</span><select name="status">${COLS.map(([k,n])=>`<option value="${esc(k)}"${curCol===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
-  <label class="field"><span>Notes</span><textarea name="notes" placeholder="Size, paper, colours, language…">${esc(o.notes)}</textarea></label>
   <div class="mFoot">${isNew?'':'<div class="r" style="margin-left:0"><button type="button" class="btn ghost" data-arch>Archive</button><button type="button" class="btn danger" data-del>Delete</button></div>'}<div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn dark" type="submit">${isNew?'Add order':'Save'}</button></div></div>
  </form>`;
- document.body.appendChild(bg);const f=bg.querySelector('form');f.querySelectorAll('.dateBox').forEach(bx=>{const dIn=bx.querySelector('input');const openCal=()=>{try{dIn.showPicker()}catch(_){dIn.focus()}};bx.querySelector('.calBtn').onclick=openCal;dIn.addEventListener('click',openCal);});setTimeout(()=>f.title.focus(),50);
+ document.body.appendChild(bg);const f=bg.querySelector('form');f.querySelectorAll('.dateBox').forEach(bx=>{const dIn=bx.querySelector('input');const openCal=()=>{try{dIn.showPicker()}catch(_){dIn.focus()}};bx.querySelector('.calBtn').onclick=openCal;dIn.addEventListener('click',openCal);});setTimeout(()=>f.customer.focus(),50);
  const close=()=>bg.remove();
  bg.addEventListener('click',e=>{if(e.target===bg)close();});bg.querySelector('[data-close]').onclick=close;
  document.addEventListener('keydown',function k(e){if(e.key==='Escape'){close();document.removeEventListener('keydown',k);}});
@@ -570,14 +569,15 @@ function editOrder(o){
  if(del)del.onclick=async()=>{if(!confirm('Delete this order? This cannot be undone.'))return;try{await store.del(o.id);orders=orders.filter(x=>x.id!==o.id);render();close();toast('Order deleted');}catch(e){toast('Could not delete. Try again.');}};
  f.addEventListener('submit',async e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(f).entries());const btn=f.querySelector('[type=submit]');btn.disabled=true;
-  const od=d.odate;delete d.odate;
   ['total','paid'].forEach(k=>{if(d[k].trim()===''&&(o[k]==null||o[k]===''))delete d[k];else d[k]=num(d[k]);});
+  d.customer=d.customer.trim();d.title=d.title.trim();d.phone=d.phone.trim();if(!d.phone&&!o.phone)delete d.phone;
+  if(isNew&&!d.customer&&!d.title&&!d.phone&&!d.total&&!d.paid){close();return;}
   const rec=Object.assign({},isNew?{}:o,d);
-  if(od&&od!==dayOf({created_at:o.created_at}))rec.created_at=od+'T12:00:00Z';else if(isNew)rec.created_at=new Date().toISOString();
+  if(isNew)rec.created_at=new Date().toISOString();
   if(isNew){rec.position=nextPos(rec.status);rec.archived=false;if(DEMO)rec.id='d'+Date.now();}
   else if(rec.status!==curCol){rec.position=nextPos(rec.status);}
   try{const saved=await store.save(rec);const i=orders.findIndex(x=>x.id===saved.id);i<0?orders.push(saved):orders[i]=saved;render();if(paysLoaded)renderPays();close();toast(isNew?'Order added':'Order saved');}
-  catch(err){btn.disabled=false;toast(err.status===400&&('total' in d||'paid' in d)?'To save amounts, run payments_setup.sql in Supabase first.':'Could not save. Check the internet connection and try again.');}
+  catch(err){btn.disabled=false;toast(err.status===400&&('total' in d||'paid' in d||'phone' in d)?'To save amounts and phone numbers, run payments_setup.sql in Supabase first.':'Could not save. Check the internet connection and try again.');}
  });
 }
 
@@ -607,7 +607,7 @@ function openArchive(){
  const box=bg.querySelector('.aList');const PAGE=50;let shown=[],off=0,more=false,seq=0;
  const row=o=>{const it=document.createElement('div');it.className='aItem';
    const fd=v=>v?new Date(v.length===10?v+'T00:00':v).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';const d=fd(o.archived_at),od=fd(dayOf({created_at:o.created_at}));
-   it.innerHTML=`<div><h3>${esc(o.title||'Untitled order')}</h3><p>${[o.customer&&esc(o.customer),o.qty&&('Qty '+esc(o.qty)),od&&('Ordered '+od),d&&('Archived '+d)].filter(Boolean).join(' · ')}</p></div><div class="r"><button type="button" class="btn sm" data-r>Restore</button><button type="button" class="btn sm danger" data-d>Delete forever</button></div>`;
+   it.innerHTML=`<div><h3>${esc(o.title||o.customer||'Order')}</h3><p>${[o.customer&&esc(o.customer),o.qty&&('Qty '+esc(o.qty)),od&&('Ordered '+od),d&&('Archived '+d)].filter(Boolean).join(' · ')}</p></div><div class="r"><button type="button" class="btn sm" data-r>Restore</button><button type="button" class="btn sm danger" data-d>Delete forever</button></div>`;
    it.querySelector('[data-r]').onclick=async()=>{await restoreOrders([o]);if(!o.archived){shown=shown.filter(x=>x!==o);it.remove();if(!shown.length)paint();}};
    it.querySelector('[data-d]').onclick=async()=>{if(!confirm('Delete "'+(o.title||'this order')+'" forever? This cannot be undone.'))return;try{await store.del(o.id);shown=shown.filter(x=>x!==o);it.remove();if(!shown.length)paint();toast('Order deleted');}catch(e){toast('Could not delete. Try again.');}};
    return it;};

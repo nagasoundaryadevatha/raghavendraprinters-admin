@@ -26,3 +26,7 @@ alter table public.orders add column if not exists paid numeric;
 
 -- Make the new table and columns usable straight away.
 notify pgrst, 'reload schema';
+
+-- Phone number on orders.
+alter table public.orders add column if not exists phone text;
+notify pgrst, 'reload schema';
